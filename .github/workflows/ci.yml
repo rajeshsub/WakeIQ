@@ -1,9 +1,12 @@
 name: CI
 
+# Started by hand: "Run workflow" on the Actions page, or
+# `gh workflow run ci.yml --ref <branch>`. That runs everything.
+# Once a week it runs by itself, if main changed since it last passed.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '1 18 * * 0'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,8 +16,36 @@ permissions:
   contents: read
 
 jobs:
+  # What the weekly run has to do. A run started by hand tests everything. The weekly one skips
+  # files that have passed: the same git tree, whatever its commit. When GitHub can't answer,
+  # everything runs.
+  scope:
+    name: Look for changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to list the earlier runs
+    outputs:
+      run: ${{ steps.tested.outputs.run }}
+    steps:
+      - id: tested
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.tree.sha)" || tree=unknown
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&per_page=50" \
+            --jq '.workflow_runs[] | select(.event != "pull_request") | .head_commit.tree_id // empty')" || passed=""
+          if [ -n "$tree" ] && grep -qxF "$tree" <<<"$passed"; then
+            echo "These files have passed already: nothing to test."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   quality:
     name: Lint & Unit Tests
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     # GitHub's own default is 360 minutes if this is unset - far too long to
     # notice a hung step. With the OWASP/NVD scan moved to its own scheduled
@@ -67,12 +98,12 @@ jobs:
           koverHtmlReportFullDebug koverHtmlReportLogic
           koverXmlReportFullDebug koverXmlReportLogic
 
-      - name: Enforce diff coverage on changed lines (PRs only)
-        if: github.event_name == 'pull_request'
+      - name: Enforce diff coverage on changed lines (branches only)
+        if: github.ref != 'refs/heads/main'
         run: |
           pip install --user diff-cover==10.5.1
           ~/.local/bin/diff-cover app/build/reports/kover/reportLogic.xml \
-            --compare-branch=origin/${{ github.base_ref }} \
+            --compare-branch=origin/main \
             --fail-under=80
 
       - name: Build debug APK

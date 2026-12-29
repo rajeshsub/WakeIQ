@@ -2,8 +2,8 @@ name: Dependency Vulnerability Scan
 
 on:
   schedule:
-    # Weekly, independent of any code change - catches a CVE disclosed
-    # against an already-pinned/locked version. See rule 18 / ADR 0006.
+    # Weekly, independent of any code change - catches an advisory disclosed
+    # against an already-locked version. See rule 18 / ADR 0008.
     - cron: '0 6 * * 1'
   workflow_dispatch: {}
 
@@ -12,76 +12,26 @@ permissions:
 
 jobs:
   scan:
-    name: OWASP dependency-check (scheduled)
+    name: OSV-Scanner on the lock file
     runs-on: ubuntu-latest
-    # A cold NVD sync is genuinely slow; this runs on a schedule, off the PR
-    # path, so it can afford to be. Bounded so a hung feed still fails.
-    timeout-minutes: 45
-    env:
-      # `secrets` isn't a recognized context in step `if:` conditions (GitHub
-      # Actions restriction) - mirror it into `env` at job level instead.
-      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
+          persist-credentials: false
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
-        with:
-          gradle-version: wrapper
-
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      # actions/cache only WRITES an entry when the primary `key` missed. A
-      # key containing github.run_id is unique per run, so it missed every
-      # time and the cache was rewritten from scratch on each run - meaning
-      # the NVD database was never actually reused and every scan paid the
-      # full feed sync (observed: 2m -> 27m -> 109m as the feed grew).
-      # Rotate the key on a date stamp instead: fresh entry once a day, warm
-      # restore-keys hit the rest of the time.
-      - name: NVD cache key stamp
-        if: ${{ env.NVD_API_KEY != '' }}
-        id: nvd-stamp
-        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-
-      # Cache the plugin's default data dir. Don't point this at a custom
-      # `dependencyCheck { data { directory } }` path: plugin 13.0.0 ignores
-      # that setting (the task sets its own default with Property.set() and
-      # only wires the extension in as a convention, which never wins), so
-      # the custom dir was never created and no cache was ever saved - every
-      # run paid a cold NVD sync and intermittently hit timeout-minutes.
-      - name: Cache OWASP NVD CVE database
-        if: ${{ env.NVD_API_KEY != '' }}
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.gradle/dependency-check-data
-          key: owasp-nvd-data-${{ steps.nvd-stamp.outputs.date }}
-          restore-keys: owasp-nvd-data-
-
-      # NVD's API 2.0 requires a real key to fetch CVE data at all (no
-      # anonymous fallback in this plugin version) - skip cleanly instead of
-      # failing every scheduled run until NVD_API_KEY is set.
-      - name: Dependency vulnerability scan (OWASP)
-        if: ${{ env.NVD_API_KEY != '' }}
-        run: ./gradlew dependencyCheckAnalyze
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-
-      - name: Warn if dependency scan was skipped
-        if: ${{ env.NVD_API_KEY == '' }}
+      # The committed lock file names every resolved version, so nothing is
+      # built or downloaded to look them up. Only what goes into the
+      # release APKs is scanned: the others are the build tools' own packages, which
+      # never reach a phone and whose versions the Android plugin picks.
+      - name: Take the packages that ship in the app
         run: |
-          echo "::warning::Dependency vulnerability scan skipped - NVD_API_KEY secret not set. Get a free key at https://nvd.nist.gov/developers/request-an-api-key and add it as a repo secret."
+          mkdir shipped
+          grep -E 'ReleaseRuntimeClasspath|coreLibraryDesugaring' app/gradle.lockfile > shipped/gradle.lockfile
+          wc -l shipped/gradle.lockfile
 
-      - name: Upload dependency-check report
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
-          name: dependency-check-report
-          path: build/reports/dependency-check/
+          scan-args: |-
+            --lockfile=shipped/gradle.lockfile
+            --config=osv-scanner.toml
