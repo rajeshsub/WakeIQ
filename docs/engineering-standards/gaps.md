@@ -152,13 +152,13 @@ throttling third party; `dependency-scan.yml` gets its own
 build only). Note the scan's own first scheduled run after this change is
 still a cold sync and will be slow once; subsequent ones restore the cache.
 
+## 2026-12-29 - OWASP scan replaced
+
+The weekly scan is OSV-Scanner on the lock file now (ADR 0008), so the NVD
+entries above are history. **Closed.**
 
 Deferred by developer request (2026-08-22), not forgotten:
 
-- `NVD_API_KEY` GitHub secret - **now confirmed required for the OWASP scan
-  to run at all**, not merely "recommended for speed" as first stated. Get a
-  free key at https://nvd.nist.gov/developers/request-an-api-key and add it
-  as a repo secret; until then the scan step is skipped, not degraded.
 - GPG tag signing setup - README already documents `git tag -s`/`git tag -v`
   going forward; needs the developer's signing key configured
   (`git config user.signingkey`, `tag.gpgSign`).

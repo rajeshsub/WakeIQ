@@ -4,7 +4,7 @@ Date: 2026-08-22
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR 0008: it runs on a branch's CI run.
 
 ## Context
 

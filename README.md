@@ -146,11 +146,12 @@ One config, `.pre-commit-config.yaml`, drives both stages:
 
 CI runs the same pre-commit config, plus the full unit test suite, coverage
 reporting, and instrumented (emulator) tests, so nothing skipped locally goes
-unchecked before merge. On pull requests, CI additionally fails if changed
-lines fall under 80% coverage on the `logic` Kover variant (`diff-cover`), and
-every run scans the dependency graph for known CVEs
-(`./gradlew dependencyCheckAnalyze`, OWASP dependency-check). Dependency
-versions are locked (`app/gradle.lockfile`); regenerate after any add/bump
+unchecked before merge. Start it on the branch with
+`gh workflow run ci.yml --ref <branch>`; it also runs once a week if `main`
+changed since it last passed. On a branch, CI additionally fails if changed
+lines fall under 80% coverage on the `logic` Kover variant (`diff-cover`). A
+separate weekly run checks the locked versions for known vulnerabilities
+(OSV-Scanner). Dependency versions are locked (`app/gradle.lockfile`); regenerate after any add/bump
 with `./gradlew :app:dependencies --write-locks`.
 
 ### Verifying a release

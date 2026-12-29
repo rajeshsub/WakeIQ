@@ -9,40 +9,6 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.junit5.android) apply false
     alias(libs.plugins.kover) apply false
-    alias(libs.plugins.owasp.dependencycheck)
-}
-
-// Scans the whole resolved dependency graph (all modules), so it's applied at
-// the root rather than per-module. See docs/adr/0006-dependency-locking-and-vulnerability-scanning.md.
-dependencyCheck {
-    failBuildOnCVSS = 7.0f
-    suppressionFile = "owasp-suppressions.xml"
-    formats = listOf("HTML", "JUNIT")
-    // Set explicitly (docs default is ${buildDir}/reports) so the report path
-    // CI uploads as an artifact is fixed and documented, not left to a default
-    // that could shift between plugin versions.
-    outputDirectory.set(layout.buildDirectory.dir("reports/dependency-check"))
-    nvd {
-        // REQUIRED, not just faster-with-one: NVD's API 2.0 has no anonymous
-        // fallback in this plugin version - an absent/blank key throws
-        // (NvdApiException) rather than falling back to slow unauthenticated
-        // access. The scheduled scan skips the step entirely when the secret
-        // is unset (see dependency-scan.yml) rather than running with a bad
-        // key; this still guards against a blank string reaching the plugin
-        // as a value if invoked outside that guarded path.
-        apiKey = System.getenv("NVD_API_KEY")?.takeIf { it.isNotBlank() }
-        // The plugin's own default (30 retries, 0ms delay) hammers NVD back
-        // to back on a 503/throttle instead of backing off, which can burn
-        // the whole retry budget in seconds without ever letting a transient
-        // outage clear. NOTE: this delay applies between *every* API page
-        // request, not only after a failure - on a cold cache the feed is
-        // thousands of pages, so each extra second here is tens of minutes of
-        // wall clock. 2000ms is enough to stay under NVD's rate limit (50
-        // requests / 30s with a key) while keeping a cold sync bounded.
-        // This scan runs only in the scheduled dependency-scan workflow, not
-        // on the PR path. See docs/adr/0006, Consequences.
-        delay = 2000
-    }
 }
 
 tasks.register("bootstrap") {

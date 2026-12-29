@@ -4,7 +4,8 @@ Date: 2026-08-22
 
 ## Status
 
-Accepted
+Accepted. Since ADR 0008 CI is started by hand: run it on `main` before tagging, because only it
+runs the `instrumented` job.
 
 ## Context
 

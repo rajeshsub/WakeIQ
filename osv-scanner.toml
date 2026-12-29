@@ -1,0 +1,5 @@
+# Reviewed advisories the weekly scan leaves out, each with its reason (ADR 0008):
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# reason = "Why it does not apply here, and when it was reviewed."
