@@ -1,150 +1,186 @@
 package com.wakeiq.presentation.home
 
-import app.cash.turbine.test
-import com.wakeiq.data.alarm.AlarmScheduler
-import com.wakeiq.data.preferences.AppPreferences
+import com.wakeiq.data.audio.SoundLibrary
+import com.wakeiq.data.phone.PhonePermission
+import com.wakeiq.domain.alarm.ComingRing
 import com.wakeiq.domain.model.Alarm
-import com.wakeiq.domain.usecase.DeleteAlarmUseCase
-import com.wakeiq.domain.usecase.GetAlarmsUseCase
-import com.wakeiq.domain.usecase.SaveAlarmUseCase
-import com.wakeiq.domain.usecase.ToggleAlarmUseCase
-import io.mockk.coVerify
-import io.mockk.every
+import com.wakeiq.domain.model.SoundConfig
+import com.wakeiq.domain.model.SoundType
+import com.wakeiq.presentation.ScreenTest
+import com.wakeiq.update.UpdateState
+import io.mockk.coEvery
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class HomeViewModelTest {
-
-    private val testDispatcher = StandardTestDispatcher()
-    private val getAlarms = mockk<GetAlarmsUseCase>()
-    private val toggleAlarm = mockk<ToggleAlarmUseCase>(relaxed = true)
-    private val deleteAlarm = mockk<DeleteAlarmUseCase>(relaxed = true)
-    private val saveAlarm = mockk<SaveAlarmUseCase>(relaxed = true)
-    private val scheduler = mockk<AlarmScheduler>(relaxed = true)
-    private val prefs = mockk<AppPreferences>(relaxed = true) {
-        every { defaultAlarmSeeded } returns flowOf(true)
+class HomeViewModelTest : ScreenTest() {
+    private val sounds = mockk<SoundLibrary> {
+        coEvery { isAvailable(any()) } returns true
+        coEvery { nameOf(any()) } returns "morning-raga.mp3"
     }
-
-    @BeforeEach
-    fun setup() {
-        Dispatchers.setMain(testDispatcher)
+    private val home by lazy {
+        HomeViewModel(phone.book, phone.ringer, prefs, permissions, sounds, updates, phone.time).kept()
     }
+    private val ready get() = home.uiState.value as HomeUiState.Ready
+    private val everyDay = DayOfWeek.entries.toSet()
+    private val opened = mutableListOf<Long>()
 
-    @AfterEach
-    fun tearDown() {
-        Dispatchers.resetMain()
+    private suspend fun save(alarm: Alarm) = phone.book.save(alarm)
+
+    @Test
+    fun `the first start brings two alarms that are off`() = showing({ home.uiState }) {
+        assertEquals(listOf(6, 7), ready.alarms.map { it.hour })
+        assertTrue(ready.alarms.none { it.isOn })
+        assertNull(ready.coming)
     }
 
     @Test
-    fun `initial state is Loading`() = runTest {
-        val alarm = Alarm(id = 1L, hour = 7, minute = 0)
-        every { getAlarms() } returns flowOf(listOf(alarm))
+    fun `the first alarms do not come back once deleted`() = showing({ home.uiState }) {
+        ready.alarms.forEach { home.delete(it.id) }
+        val again = HomeViewModel(phone.book, phone.ringer, prefs, permissions, sounds, updates, phone.time).kept()
 
-        val viewModel = HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
+        keepLooking(again.uiState)
+        assertEquals(emptyList<Alarm>(), (again.uiState.value as HomeUiState.Ready).alarms)
+    }
 
-        viewModel.uiState.test {
-            assertEquals(HomeUiState.Loading, awaitItem())
-            testDispatcher.scheduler.advanceUntilIdle()
-            val success = awaitItem() as HomeUiState.Success
-            assertEquals(1, success.alarms.size)
-            cancelAndIgnoreRemainingEvents()
+    @Test
+    fun `someone who has alarms already gets no more`() {
+        showing({ phone.book.alarms }) {
+            save(Alarm(hour = 8, minute = 15))
+            keepLooking(home.uiState)
+            assertEquals(listOf(8), ready.alarms.map { it.hour })
         }
     }
 
     @Test
-    fun `toggle calls scheduler schedule when enabling`() = runTest {
-        val alarm = Alarm(id = 1L, hour = 7, minute = 0, isEnabled = false)
-        every { getAlarms() } returns flowOf(emptyList())
-        every { scheduler.canScheduleExactAlarms() } returns true
+    fun `it tells the next ring of all alarms`() = showing({ home.uiState }) {
+        save(Alarm(hour = 9, minute = 0, daysOfWeek = everyDay))
+        save(Alarm(hour = 6, minute = 30, daysOfWeek = everyDay))
 
-        val viewModel = HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.toggle(alarm, true)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify { scheduler.schedule(any()) }
+        val coming = ready.coming as ComingRing.Gentle
+        assertEquals("2026-06-02T06:30", coming.at.toLocalDateTime().toString())
+        assertEquals("06:25", coming.quietFrom?.toLocalTime().toString())
+        assertEquals("06:00", coming.watchFrom?.toLocalTime().toString())
     }
 
     @Test
-    fun `toggle emits openExactAlarmSettings when permission denied`() = runTest {
-        val alarm = Alarm(id = 3L, hour = 7, minute = 0, isEnabled = false)
-        every { getAlarms() } returns flowOf(emptyList())
-        every { scheduler.canScheduleExactAlarms() } returns false
+    fun `turning on asks for permissions once and then only reminds`() = showing({ home.uiState }) {
+        permissions.missing = listOf(PhonePermission.NOTIFICATIONS)
+        val alarm = ready.alarms.first()
 
-        val viewModel = HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
+        home.turn(alarm, true) { opened += it }
+        assertEquals(listOf(alarm.id), opened)
+        assertEquals(Need.Allow(PhonePermission.NOTIFICATIONS), ready.need)
 
-        viewModel.openExactAlarmSettings.test {
-            viewModel.toggle(alarm, true)
-            testDispatcher.scheduler.advanceUntilIdle()
-            awaitItem()
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        coVerify(exactly = 0) { scheduler.schedule(any()) }
+        home.turn(alarm, false) { opened += it }
+        home.turn(alarm, true) { opened += it }
+        assertEquals(1, opened.size)
     }
 
     @Test
-    fun `toggle calls scheduler cancel when disabling`() = runTest {
-        val alarm = Alarm(id = 2L, hour = 8, minute = 30, isEnabled = true)
-        every { getAlarms() } returns flowOf(emptyList())
+    fun `nothing is asked when nothing is missing`() = showing({ home.uiState }) {
+        home.turn(ready.alarms.first(), true) { opened += it }
 
-        val viewModel = HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.toggle(alarm, false)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify { scheduler.cancel(2L) }
+        assertTrue(opened.isEmpty())
+        assertNull(ready.need)
     }
 
     @Test
-    fun `delete cancels the schedule and removes the alarm`() = runTest {
-        val alarm = Alarm(id = 5L, hour = 9, minute = 0)
-        every { getAlarms() } returns flowOf(listOf(alarm))
+    fun `background use alone is no reason to worry on the list`() = showing({ home.uiState }) {
+        permissions.missing = listOf(PhonePermission.BACKGROUND)
+        save(Alarm(hour = 6, minute = 30, daysOfWeek = everyDay))
+        home.look()
 
-        val viewModel = HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.delete(alarm)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify { scheduler.cancel(5L) }
-        coVerify { deleteAlarm(alarm) }
+        assertNull(ready.need)
     }
 
     @Test
-    fun `seeds the two default alarms when none exist and not yet seeded`() = runTest {
-        every { prefs.defaultAlarmSeeded } returns flowOf(false)
-        every { getAlarms() } returns flowOf(emptyList())
+    fun `a missing permission matters only while an alarm is on`() = showing({ home.uiState }) {
+        permissions.missing = listOf(PhonePermission.EXACT_ALARMS)
+        home.look()
 
-        HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(exactly = 2) { saveAlarm(any()) }
-        coVerify(exactly = 1) { prefs.markDefaultAlarmSeeded() }
+        assertNull(ready.need)
     }
 
     @Test
-    fun `does not seed when alarms have already been seeded`() = runTest {
-        every { prefs.defaultAlarmSeeded } returns flowOf(true)
-        every { getAlarms() } returns flowOf(emptyList())
+    fun `an own sound that is gone comes after permissions and before updates`() = showing({ home.uiState }) {
+        coEvery { sounds.isAvailable(match { it.type == SoundType.CUSTOM }) } returns false
+        updates.state.value = UpdateState(UpdateState.Phase.NEEDS_PRESS, "0.2.1")
+        val own = SoundConfig(type = SoundType.CUSTOM, customUri = "file:///sounds/1/morning-raga.mp3")
+        val alarm = save(Alarm(hour = 6, minute = 30, daysOfWeek = everyDay, soundConfig = own))
+        assertEquals(Need.ChooseSound(alarm, "morning-raga.mp3"), ready.need)
 
-        HomeViewModel(getAlarms, toggleAlarm, deleteAlarm, saveAlarm, scheduler, prefs)
-        testDispatcher.scheduler.advanceUntilIdle()
+        permissions.missing = listOf(PhonePermission.FULL_SCREEN)
+        home.look()
+        assertEquals(Need.Allow(PhonePermission.FULL_SCREEN), ready.need)
 
-        coVerify(exactly = 0) { saveAlarm(any()) }
+        permissions.missing = emptyList()
+        home.look()
+        home.turn(alarm, false) {}
+        assertEquals(Need.Update(updates.state.value), ready.need)
+    }
+
+    @Test
+    fun `the update card does what it says`() = showing({ home.uiState }) {
+        updates.state.value = UpdateState(UpdateState.Phase.NEEDS_ALLOWING, "0.2.1")
+        home.update()
+        assertEquals("allow", updates.pressed)
+
+        updates.state.value = UpdateState(UpdateState.Phase.NEEDS_PRESS, "0.2.1")
+        home.update()
+        assertEquals("install", updates.pressed)
+    }
+
+    @Test
+    fun `a deleted alarm comes back as it was, and rings`() = showing({ home.uiState }) {
+        val alarm = save(Alarm(hour = 6, minute = 30, daysOfWeek = everyDay, label = "Work"))
+        home.delete(alarm.id)
+        // A swipe can tell twice.
+        home.delete(alarm.id)
+        assertEquals(alarm, home.deleted.value)
+        assertTrue(ready.alarms.none { it.id == alarm.id })
+
+        home.undoDelete()
+        home.undoDelete()
+
+        assertEquals(1, ready.alarms.count { it == alarm })
+        assertNull(home.deleted.value)
+        phone.until("06:31")
+        assertEquals("06:30", phone.ringsFor)
+    }
+
+    @Test
+    fun `only the alarm that was offered is forgotten`() = showing({ home.uiState }) {
+        val first = save(Alarm(hour = 5, minute = 0))
+        val second = save(Alarm(hour = 5, minute = 30))
+        home.delete(first.id)
+        home.delete(second.id)
+
+        home.forgetDeleted(first)
+        assertEquals(second, home.deleted.value)
+        home.forgetDeleted(second)
+        assertNull(home.deleted.value)
+    }
+
+    @Test
+    fun `a snooze is told and can be stopped from the list`() = showing({ home.uiState }) {
+        val alarm = save(Alarm(hour = 6, minute = 30, daysOfWeek = everyDay))
+        phone.until("06:31")
+        phone.ringer.snooze()
+        assertTrue(ready.alarms.single { it.id == alarm.id }.snoozedUntil != null)
+
+        home.stopSnooze(alarm)
+
+        phone.until("07:00")
+        assertNull(phone.ring)
+    }
+
+    @Test
+    fun `alarms that cannot be read are said to be unreadable`() {
+        phone.store.isBroken = true
+        showing({ home.uiState }) { assertEquals(HomeUiState.Unreadable, home.uiState.value) }
     }
 }

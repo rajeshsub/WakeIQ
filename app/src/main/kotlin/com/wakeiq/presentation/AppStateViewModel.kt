@@ -4,46 +4,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wakeiq.core.InstrumentedOnly
 import com.wakeiq.data.preferences.AppPreferences
+import com.wakeiq.domain.alarm.TimeSource
+import com.wakeiq.presentation.common.everyMinute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import java.time.LocalTime
 import javax.inject.Inject
 
 @HiltViewModel
 @InstrumentedOnly
-class AppStateViewModel @Inject constructor(private val prefs: AppPreferences) : ViewModel() {
+class AppStateViewModel @Inject constructor(prefs: AppPreferences, time: TimeSource) : ViewModel() {
 
-    private val _isBlueLightActive = MutableStateFlow(false)
-    val isBlueLightActive: StateFlow<Boolean> = _isBlueLightActive.asStateFlow()
-
-    val use24HourClock: StateFlow<Boolean> = prefs.use24HourClock
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    init {
-        viewModelScope.launch {
-            prefs.blueLightReductionEnabled.collect { refreshBlueLightState() }
-        }
-        viewModelScope.launch {
-            while (true) {
-                refreshBlueLightState()
-                delay(POLL_INTERVAL_MS)
-            }
-        }
-    }
-
-    private suspend fun refreshBlueLightState() {
-        val enabled = prefs.blueLightReductionEnabled.first()
-        _isBlueLightActive.value = BlueLight.isActive(enabled, LocalTime.now().hour)
-    }
+    val isScreenWarm: StateFlow<Boolean> = combine(prefs.warmScreen, time.everyMinute()) { isOn, now ->
+        WarmScreen.isActive(isOn, now.hour)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), false)
 
     private companion object {
-        const val POLL_INTERVAL_MS = 5 * 60 * 1000L
+        const val STOP_AFTER_MS = 5_000L
     }
 }

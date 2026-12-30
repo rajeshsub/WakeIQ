@@ -4,10 +4,11 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.wakeiq.domain.model.Alarm
 import com.wakeiq.domain.model.BundledSound
-import com.wakeiq.domain.model.MotionSensitivity
 import com.wakeiq.domain.model.SoundConfig
 import com.wakeiq.domain.model.SoundType
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 
 @Entity(tableName = "alarms")
 data class AlarmEntity(
@@ -20,13 +21,13 @@ data class AlarmEntity(
     val bundledSoundName: String,
     val customUri: String?,
     val peakVolume: Float,
-    val smartWindowMinutes: Int,
-    val rampDurationMinutes: Int,
-    val motionSensitivity: String,
-    val snoozeMinutes: Int,
     val label: String,
-    val useSmartWake: Boolean = true,
-    val colorIndex: Int = 0,
+    val useSmartWake: Boolean,
+    val colorIndex: Int,
+    val onceOn: String?,
+    val isNap: Boolean,
+    val lastRingAt: Long?,
+    val snoozedUntil: Long?,
 ) {
     fun toDomain(): Alarm = Alarm(
         id = id,
@@ -41,16 +42,16 @@ data class AlarmEntity(
             type = SoundType.valueOf(soundType),
             bundledSound = runCatching { BundledSound.valueOf(bundledSoundName) }
                 .getOrDefault(BundledSound.BIRDS_LIGHT_RAIN),
-            customUri = customUri?.let { android.net.Uri.parse(it) },
+            customUri = customUri,
             peakVolume = peakVolume,
         ),
-        smartWindowMinutes = smartWindowMinutes,
-        rampDurationMinutes = rampDurationMinutes,
-        motionSensitivity = MotionSensitivity.valueOf(motionSensitivity),
-        snoozeMinutes = snoozeMinutes,
         label = label,
         useSmartWake = useSmartWake,
         colorIndex = colorIndex,
+        onceOn = onceOn?.let(LocalDate::parse),
+        isNap = isNap,
+        lastRingAt = lastRingAt?.let(Instant::ofEpochMilli),
+        snoozedUntil = snoozedUntil?.let(Instant::ofEpochMilli),
     )
 }
 
@@ -62,13 +63,13 @@ fun Alarm.toEntity(): AlarmEntity = AlarmEntity(
     isEnabled = isEnabled,
     soundType = soundConfig.type.name,
     bundledSoundName = soundConfig.bundledSound.name,
-    customUri = soundConfig.customUri?.toString(),
+    customUri = soundConfig.customUri,
     peakVolume = soundConfig.peakVolume,
-    smartWindowMinutes = smartWindowMinutes,
-    rampDurationMinutes = rampDurationMinutes,
-    motionSensitivity = motionSensitivity.name,
-    snoozeMinutes = snoozeMinutes,
     label = label,
     useSmartWake = useSmartWake,
     colorIndex = colorIndex,
+    onceOn = onceOn?.toString(),
+    isNap = isNap,
+    lastRingAt = lastRingAt?.toEpochMilli(),
+    snoozedUntil = snoozedUntil?.toEpochMilli(),
 )

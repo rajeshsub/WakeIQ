@@ -4,6 +4,8 @@ repos:
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
+        # Written by Room, which leaves the last line open.
+        exclude: ^app/schemas/
       - id: check-yaml
       - id: check-merge-conflict
       - id: check-added-large-files

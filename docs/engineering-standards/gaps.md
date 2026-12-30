@@ -162,3 +162,25 @@ Deferred by developer request (2026-08-22), not forgotten:
 - GPG tag signing setup - README already documents `git tag -s`/`git tag -v`
   going forward; needs the developer's signing key configured
   (`git config user.signingkey`, `tag.gpgSign`).
+
+## 2026-12-31 - Alarms could go silent, and nothing would have told
+
+A repeating alarm stopped after its set time was not set again, because the gentle start works out
+the next ring while the set time is still ahead. Every rule had a unit test and all of them passed:
+each looked at one moment, and the fault was between two. Closed by
+`AlarmTimelineTest`, which plays whole nights on a simulated phone (ADR 0009).
+
+Closed along with it:
+
+- **Migrations**: the database fell back to deleting all alarms at a new version. It now has a
+  migration for each, its shape is exported to `app/schemas`, and `OldDataTest` opens older ones on
+  the emulator.
+- **Swapped downloads**: versions were locked, but nothing checked the files. Gradle now checks the
+  SHA-256 of each (`gradle/verification-metadata.xml`) and of itself
+  (`distributionSha256Sum`).
+- **Release tags**: the README promised signed tags, and v0.1.5 had none. The release workflow now
+  creates the tag, and GitHub's build attestation says which commit and workflow made each APK.
+- **Shrunk build never started in a test**: CI now installs and opens the release build on the
+  emulator (`.github/scripts/release-build-starts.sh`).
+- **Coverage of changed lines**: `diff-cover` was not told where the sources are, matched none of
+  them to the report and passed with "no lines". It has the folders now (`--src-roots`).

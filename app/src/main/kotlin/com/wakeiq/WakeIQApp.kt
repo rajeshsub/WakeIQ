@@ -1,52 +1,29 @@
 package com.wakeiq
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.os.Build
-import androidx.hilt.work.HiltWorkerFactory
-import androidx.work.Configuration
-import com.wakeiq.data.service.AlarmForegroundService
+import com.wakeiq.data.alarm.AlarmKeeper
+import com.wakeiq.data.service.AlarmNotifications
+import com.wakeiq.update.AppUpdates
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import javax.inject.Inject
 
 @HiltAndroidApp
-class WakeIQApp :
-    Application(),
-    Configuration.Provider {
+class WakeIQApp : Application() {
 
-    @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var keeper: AlarmKeeper
 
-    override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .setMinimumLoggingLevel(if (BuildConfig.DEBUG) android.util.Log.DEBUG else android.util.Log.WARN)
-            .build()
+    @Inject lateinit var updates: AppUpdates
 
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
-        createNotificationChannels()
-    }
-
-    private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                AlarmForegroundService.CHANNEL_ID,
-                getString(R.string.notif_channel_alarm_name),
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = getString(R.string.notif_channel_alarm_desc)
-                setShowBadge(true)
-                setSound(null, null)
-                enableVibration(true)
-                setBypassDnd(true)
-            }
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
-        }
+        AlarmNotifications.createChannels(this)
+        // Every start is a chance to repair what a force stop or a move to a new phone lost.
+        keeper.setAll()
+        keeper.tidySounds()
+        updates.start()
     }
 }

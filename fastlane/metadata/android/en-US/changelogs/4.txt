@@ -1,0 +1,9 @@
+Alarms you can count on, and new screens.
+
+• Repeating alarms ring every day, however you stopped the last one
+• Two alarms close together both count
+• Alarms ring after a restart, before the phone is unlocked
+• Alarms follow the local time when you travel
+• The list tells when the next alarm rings and what would stop it
+• A sunrise while it rings, "Ring again" and undo
+• The full version from GitHub updates itself

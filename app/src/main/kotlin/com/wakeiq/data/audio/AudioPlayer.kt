@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.wakeiq.core.InstrumentedOnly
@@ -26,29 +27,27 @@ class AudioPlayer @Inject constructor(@ApplicationContext private val context: C
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private var savedAlarmVolume: Int? = null
 
-    // A custom sound's persisted URI-permission grant can be revoked after the alarm was set (the
-    // file is deleted, its provider is uninstalled, storage is cleared, etc.). Without this check,
-    // prepare() would hand ExoPlayer a URI it cannot open: playback fails with a PlaybackException
-    // that is only logged (see the error listener below), so the alarm would ring with total
-    // silence and no on-screen indication. Callers use this to fall back to a bundled sound instead.
-    fun canReadCustomUri(uri: Uri): Boolean = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { true } ?: false
-    }.getOrElse {
-        Timber.w(it, "Custom alarm sound URI is not readable: $uri")
-        false
-    }
-
     fun prepare(soundConfig: SoundConfig) {
         release()
         forceAlarmStreamAudible()
-        val uri = resolveUri(soundConfig)
+        val uri = addressOf(soundConfig)
         player = ExoPlayer.Builder(context).build().also { exo ->
-            // Surface playback errors: ExoPlayer otherwise fails silently, which once hid an alarm
-            // crash for a long time.
+            // A sound that cannot be played, such as a deleted file, gives way to the standard one
+            // at once. Nothing is checked beforehand: that would cost time, and it could still fail.
             exo.addListener(
                 object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         Timber.e(error, "Alarm playback error: ${error.errorCodeName}")
+                        playStandard()
+                    }
+
+                    // A file this phone cannot decode is no error for the player: it plays silence.
+                    override fun onTracksChanged(tracks: Tracks) {
+                        if (!tracks.isEmpty && !tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) playStandard()
+                    }
+
+                    private fun playStandard() {
+                        if (exo.currentMediaItem != STANDARD_SOUND) exo.playNow(STANDARD_SOUND)
                     }
                 },
             )
@@ -103,13 +102,18 @@ class AudioPlayer @Inject constructor(@ApplicationContext private val context: C
     }
 
     fun switchSound(soundConfig: SoundConfig) {
-        val uri = resolveUri(soundConfig)
-        player?.run {
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            play()
-        }
+        player?.playNow(MediaItem.fromUri(addressOf(soundConfig)))
         Timber.d("Sound switched to: ${soundConfig.bundledSound}")
+    }
+
+    private fun ExoPlayer.playNow(sound: MediaItem) {
+        setMediaItem(sound)
+        prepare()
+        play()
+    }
+
+    fun setVolume(volume: Float) {
+        player?.volume = volume.coerceIn(0f, 1f)
     }
 
     // Phase 1: whisper ramp (START_VOLUME to WHISPER_VOLUME).
@@ -137,7 +141,7 @@ class AudioPlayer @Inject constructor(@ApplicationContext private val context: C
 
     fun playPreview(soundConfig: SoundConfig) {
         release()
-        val uri = resolveUri(soundConfig)
+        val uri = addressOf(soundConfig)
         player = ExoPlayer.Builder(context).build().also { exo ->
             exo.setAudioAttributes(audioAttributes(C.USAGE_MEDIA, C.AUDIO_CONTENT_TYPE_MUSIC), true)
             exo.setMediaItem(MediaItem.fromUri(uri))
@@ -155,30 +159,19 @@ class AudioPlayer @Inject constructor(@ApplicationContext private val context: C
         player = null
     }
 
-    // Falls back to a bundled sound, rather than letting ExoPlayer fail silently on an unreadable
-    // URI, if the custom sound's access has been revoked since the alarm was set (see
-    // canReadCustomUri). This is a last-resort safety net for the case the EditAlarmScreen check
-    // could not catch (revocation happens between saving the alarm and it firing); the alarm must
-    // still make sound rather than ring silently.
-    private fun resolveUri(soundConfig: SoundConfig): Uri = when (soundConfig.type) {
-        SoundType.CUSTOM -> {
-            val custom = soundConfig.customUri
-            when {
-                custom == null -> assetUri(BundledSound.BIRDS_LIGHT_RAIN.assetFile)
-                canReadCustomUri(custom) -> custom
-                else -> {
-                    Timber.w("Custom alarm sound unreadable at play time, falling back to bundled sound")
-                    assetUri(BundledSound.BIRDS_LIGHT_RAIN.assetFile)
-                }
-            }
-        }
-        SoundType.BUNDLED -> assetUri(soundConfig.bundledSound.assetFile)
+    private fun addressOf(sound: SoundConfig): Uri {
+        val own = sound.customUri.takeIf { sound.type == SoundType.CUSTOM }
+        return if (own != null) Uri.parse(own) else assetUri(sound.bundledSound.assetFile)
     }
-
-    private fun assetUri(assetFile: String): Uri = Uri.parse("asset:///sounds/$assetFile")
 
     private fun audioAttributes(usage: Int, contentType: Int): AudioAttributes = AudioAttributes.Builder()
         .setUsage(usage)
         .setContentType(contentType)
         .build()
+
+    private companion object {
+        val STANDARD_SOUND by lazy { MediaItem.fromUri(assetUri(BundledSound.BIRDS_LIGHT_RAIN.assetFile)) }
+
+        fun assetUri(assetFile: String): Uri = Uri.parse("asset:///sounds/$assetFile")
+    }
 }

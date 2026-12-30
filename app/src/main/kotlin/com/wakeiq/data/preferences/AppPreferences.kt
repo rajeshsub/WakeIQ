@@ -1,91 +1,84 @@
 package com.wakeiq.data.preferences
 
-import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import com.wakeiq.core.InstrumentedOnly
+import com.wakeiq.domain.alarm.RingSettingsSource
 import com.wakeiq.domain.model.MotionSensitivity
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.wakeiq.domain.model.RingSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "app_prefs")
-
 @Singleton
-@InstrumentedOnly
-class AppPreferences @Inject constructor(@ApplicationContext private val context: Context) {
-    private val store = context.dataStore
+class AppPreferences @Inject constructor(private val store: DataStore<Preferences>) : RingSettingsSource {
 
-    val defaultSmartWindowMinutes: Flow<Int> =
-        store.data.map { it[KEY_SMART_WINDOW] ?: DEFAULT_SMART_WINDOW_MINUTES }
-
-    val defaultRampDurationMinutes: Flow<Int> =
-        store.data.map { it[KEY_RAMP_DURATION] ?: DEFAULT_RAMP_DURATION_MINUTES }
-
-    val defaultMotionSensitivity: Flow<MotionSensitivity> =
-        store.data.map {
-            MotionSensitivity.entries.getOrElse(it[KEY_MOTION_SENSITIVITY] ?: 1) {
-                MotionSensitivity.MEDIUM
-            }
-        }
-
-    val defaultSnoozeMinutes: Flow<Int> =
-        store.data.map { it[KEY_SNOOZE_DURATION] ?: DEFAULT_SNOOZE_MINUTES }
-
-    val blueLightReductionEnabled: Flow<Boolean> =
-        store.data.map { it[KEY_BLUE_LIGHT_REDUCTION] ?: true }
-
-    val defaultAlarmSeeded: Flow<Boolean> =
-        store.data.map { it[KEY_DEFAULT_ALARM_SEEDED] ?: false }
-
-    val use24HourClock: Flow<Boolean> =
-        store.data.map { it[KEY_USE_24_HOUR_CLOCK] ?: false }
-
-    suspend fun setDefaultSmartWindow(minutes: Int) {
-        store.edit { it[KEY_SMART_WINDOW] = minutes }
+    // Settings that cannot be read must not stop an alarm, so the standard ones take their place.
+    private val data: Flow<Preferences> = store.data.catch { e ->
+        if (e !is IOException) throw e
+        Timber.e(e, "Could not read the settings")
+        emit(emptyPreferences())
     }
 
-    suspend fun setDefaultRampDuration(minutes: Int) {
-        store.edit { it[KEY_RAMP_DURATION] = minutes }
+    override val ringSettings: Flow<RingSettings> = data.map {
+        val standard = RingSettings()
+        RingSettings(
+            gentleStartMinutes = (it[KEY_GENTLE_START] ?: standard.gentleStartMinutes).coerceIn(GENTLE_START_RANGE),
+            smartWindowMinutes = (it[KEY_SMART_WINDOW] ?: standard.smartWindowMinutes).coerceIn(SMART_WINDOW_RANGE),
+            sensitivity = it[KEY_SENSITIVITY]?.let(MotionSensitivity.entries::getOrNull) ?: standard.sensitivity,
+            snoozeMinutes = (it[KEY_SNOOZE] ?: standard.snoozeMinutes).coerceIn(SNOOZE_RANGE),
+        )
     }
 
-    suspend fun setDefaultMotionSensitivity(sensitivity: MotionSensitivity) {
-        store.edit { it[KEY_MOTION_SENSITIVITY] = sensitivity.ordinal }
+    val warmScreen: Flow<Boolean> = data.map { it[KEY_WARM_SCREEN] ?: true }
+
+    val firstAlarmsAdded: Flow<Boolean> = data.map { it[KEY_FIRST_ALARMS_ADDED] ?: false }
+
+    val updatesByThemselves: Flow<Boolean> = data.map { it[KEY_UPDATES] ?: true }
+
+    /** True once the user has seen what Android has to allow. After that only the list reminds. */
+    val permissionsShown: Flow<Boolean> = data.map { it[KEY_PERMISSIONS_SHOWN] ?: false }
+
+    suspend fun setGentleStart(minutes: Int) = set(KEY_GENTLE_START, minutes)
+
+    suspend fun setSmartWindow(minutes: Int) = set(KEY_SMART_WINDOW, minutes)
+
+    suspend fun setSensitivity(sensitivity: MotionSensitivity) = set(KEY_SENSITIVITY, sensitivity.ordinal)
+
+    suspend fun setSnooze(minutes: Int) = set(KEY_SNOOZE, minutes)
+
+    suspend fun setWarmScreen(enabled: Boolean) = set(KEY_WARM_SCREEN, enabled)
+
+    suspend fun markFirstAlarmsAdded() = set(KEY_FIRST_ALARMS_ADDED, true)
+
+    suspend fun markPermissionsShown() = set(KEY_PERMISSIONS_SHOWN, true)
+
+    suspend fun setUpdatesByThemselves(enabled: Boolean) = set(KEY_UPDATES, enabled)
+
+    private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
+        store.edit { it[key] = value }
     }
 
-    suspend fun setDefaultSnoozeMinutes(minutes: Int) {
-        store.edit { it[KEY_SNOOZE_DURATION] = minutes }
-    }
+    companion object {
+        val GENTLE_START_RANGE = 1..15
+        val SMART_WINDOW_RANGE = 0..30
+        val SNOOZE_RANGE = 1..30
 
-    suspend fun setBlueLightReduction(enabled: Boolean) {
-        store.edit { it[KEY_BLUE_LIGHT_REDUCTION] = enabled }
-    }
-
-    suspend fun markDefaultAlarmSeeded() {
-        store.edit { it[KEY_DEFAULT_ALARM_SEEDED] = true }
-    }
-
-    suspend fun setUse24HourClock(enabled: Boolean) {
-        store.edit { it[KEY_USE_24_HOUR_CLOCK] = enabled }
-    }
-
-    private companion object {
-        const val DEFAULT_SMART_WINDOW_MINUTES = 30
-        const val DEFAULT_RAMP_DURATION_MINUTES = 5
-        const val DEFAULT_SNOOZE_MINUTES = 9
-
-        val KEY_SMART_WINDOW = intPreferencesKey("smart_window_minutes")
-        val KEY_RAMP_DURATION = intPreferencesKey("ramp_duration_minutes")
-        val KEY_MOTION_SENSITIVITY = intPreferencesKey("motion_sensitivity")
-        val KEY_SNOOZE_DURATION = intPreferencesKey("snooze_duration_minutes")
-        val KEY_BLUE_LIGHT_REDUCTION = booleanPreferencesKey("blue_light_reduction_enabled")
-        val KEY_DEFAULT_ALARM_SEEDED = booleanPreferencesKey("default_alarm_seeded")
-        val KEY_USE_24_HOUR_CLOCK = booleanPreferencesKey("use_24_hour_clock")
+        // The names are from 0.1, so settings made there still count.
+        private val KEY_SMART_WINDOW = intPreferencesKey("smart_window_minutes")
+        private val KEY_GENTLE_START = intPreferencesKey("ramp_duration_minutes")
+        private val KEY_SENSITIVITY = intPreferencesKey("motion_sensitivity")
+        private val KEY_SNOOZE = intPreferencesKey("snooze_duration_minutes")
+        private val KEY_WARM_SCREEN = booleanPreferencesKey("blue_light_reduction_enabled")
+        private val KEY_FIRST_ALARMS_ADDED = booleanPreferencesKey("default_alarm_seeded")
+        private val KEY_PERMISSIONS_SHOWN = booleanPreferencesKey("permissions_shown")
+        private val KEY_UPDATES = booleanPreferencesKey("updates_by_themselves")
     }
 }

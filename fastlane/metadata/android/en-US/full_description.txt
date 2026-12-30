@@ -1,48 +1,24 @@
-WakeIQ wakes you gently by exploiting a well-documented property of human sleep:
-your brain's sensitivity to sound varies dramatically with sleep stage. During deep
-slow-wave sleep (N3), auditory arousal thresholds are high - quiet sounds go completely
-unnoticed. During light sleep (N1, N2) and REM, thresholds are significantly lower and
-moderate sound is sufficient to rouse you. WakeIQ's gradual ramp starts below the
-threshold of any sleep stage and rises slowly. It passes unnoticed through deep sleep
-and reaches you naturally when you surface into a lighter phase.
+WakeIQ wakes you gently. It starts almost silent a few minutes before your set time, and sound and light rise together until they are full at the time you set.
 
-This is grounded in peer-reviewed science: Williams et al. (1964), Rechtschaffen et al.
-(1966), and replicated consistently since. Waking from deep sleep causes sleep inertia -
-fMRI studies show a 41% reduction in cognitive performance vs waking from light sleep
-(Vallat et al. 2019; Hilditch and McHill 2019). WakeIQ addresses the cause. Full
-citations are in the README at https://github.com/rajeshsub/WakeIQ
-
-The bundled sounds are melodic and natural by design. A 2020 PLoS ONE study (McFarlane
-et al., doi:10.1371/journal.pone.0215788) found melodic alarm sounds reduce perceived
-sleep inertia compared to neutral tones.
+In deep sleep the brain needs a much louder sound to wake than in light sleep. A quiet start leaves you asleep in deep sleep and wakes you softly once you reach a lighter stage (Williams et al. 1964, Rechtschaffen et al. 1966). Being pulled out of deep sleep can leave you groggy for half an hour or more (Hilditch and McHill 2019). All sources are in the README at https://github.com/rajeshsub/WakeIQ
 
 HOW IT WORKS
 
-Set a wake time and smart window (default 20 min, configurable 10-30 min). WakeIQ
-starts a sound ramp at a barely audible level and raises it slowly over a configurable
-duration (5-30 min). During deep sleep it goes unnoticed. When you cycle into a lighter
-stage your arousal threshold drops and the sound wakes you smoothly. If you stay in
-deep sleep through the window, the ramp reaches full volume at your hard deadline. You
-always wake on time.
+• Gentle start: 1 to 15 minutes, with a sunrise on the screen
+• Smart wake: up to 30 minutes early when you move, a sign of light sleep. If you lie still, it rings as set.
+• It does not give up: at full sound it changes to another sound every two minutes and rings until you stop it.
+• Naps ring at full sound at once.
 
-Paired with a Wear OS watch: wrist accelerometer data can trigger the ramp slightly
-earlier if light-sleep movement is detected, giving you an even softer start. This is
-an optional enhancement. The ramp works fully without a watch.
+MADE TO RING
+
+• The list tells when the next alarm rings, and what on the phone would stop it.
+• Alarms ring after a restart that nobody unlocked, and at the local time when you travel.
+• A file of your own is copied into the app, so it still rings if the original is gone.
 
 SOUNDS
 
-21 bundled sounds across four categories: Nature, Farm, Music, and Ambient Places.
-Custom audio from your device is also supported. Snooze is included.
+16 sounds from nature, the farm and music, or a file of your own.
 
-PRIVACY
+PRIVATE AND FREE
 
-WakeIQ collects no personal data of any kind. No analytics. No crash telemetry. No
-sensor data leaves your device. No remote servers. No accounts. Nothing is ever
-transmitted anywhere. Your sleep patterns, alarm schedule, and habits are yours alone.
-There is no data to sell because none is collected.
-
-FREE AND OPEN SOURCE
-
-Free forever. No ads. No subscription. No locked features. MIT licensed. Source code
-is available at https://github.com/rajeshsub/WakeIQ. Donations are welcome but never
-expected.
+No accounts, no analytics, no advertisements, no servers. Your alarms and settings stay on your phone. Free and open source under the MIT License.

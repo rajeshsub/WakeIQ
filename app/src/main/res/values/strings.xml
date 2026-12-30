@@ -1,202 +1,251 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WakeIQ</string>
+    <string name="app_name" translatable="false">WakeIQ</string>
 
-    <!-- Shared navigation -->
+    <!-- Words used on several screens -->
     <string name="nav_back">Back</string>
-
-    <!-- Home screen -->
-    <string name="home_title">Alarms</string>
-    <string name="home_no_alarms">No alarms set.\nTap + to create one.</string>
-    <string name="new_alarm">New Alarm</string>
-    <string name="alarm_enabled">Alarm enabled</string>
-    <string name="alarm_disabled">Alarm disabled</string>
-    <string name="alarm_toggle_on_description">Alarm at %1$s, on. Double tap to turn off.</string>
-    <string name="alarm_toggle_off_description">Alarm at %1$s, off. Double tap to turn on.</string>
-    <string name="alarm_deleted">Alarm deleted</string>
-    <string name="undo">Undo</string>
-    <string name="delete_alarm">Delete alarm</string>
-
-    <!-- Edit alarm screen -->
-    <string name="edit_alarm_title_new">New Alarm</string>
-    <string name="edit_alarm_title_edit">Edit Alarm</string>
-    <string name="label_hint">Label (optional)</string>
-    <string name="save">Save</string>
+    <string name="close">Close</string>
     <string name="cancel">Cancel</string>
-    <string name="delete">Delete</string>
+    <string name="done">Done</string>
+    <string name="stop">Stop</string>
+    <string name="off">Off</string>
+    <string name="needs_you">Needs you</string>
+    <string name="stop_this_alarm">Stop this alarm</string>
+    <string name="no_alarm_is_on">No alarm is on</string>
 
-    <!-- Days of week -->
-    <string name="mon">Mon</string>
-    <string name="tue">Tue</string>
-    <string name="wed">Wed</string>
-    <string name="thu">Thu</string>
-    <string name="fri">Fri</string>
-    <string name="sat">Sat</string>
-    <string name="sun">Sun</string>
+    <!-- Days and times. %1$s is a day, %2$s a time. -->
+    <string name="today">today</string>
+    <string name="tomorrow">tomorrow</string>
+    <string name="day_at">%1$s at %2$s</string>
+    <string name="hours">%1$d&#160;h</string>
+    <string name="minutes">%1$d&#160;min</string>
+    <plurals name="days">
+        <item quantity="one">%1$d&#160;day</item>
+        <item quantity="other">%1$d&#160;days</item>
+    </plurals>
     <string name="once">Once</string>
     <string name="every_day">Every day</string>
     <string name="weekdays">Weekdays</string>
     <string name="weekends">Weekends</string>
+    <!-- The same words in the middle of a line, after the name of an alarm. -->
+    <string name="once_after">once</string>
+    <string name="every_day_after">every day</string>
+    <string name="weekdays_after">weekdays</string>
+    <string name="weekends_after">weekends</string>
 
-    <!-- Smart window -->
-    <string name="smart_window_info_title">Smart wake window</string>
-    <string name="smart_window_info_body">How long before your set time WakeIQ starts watching for light sleep, so it can begin the gentle ramp at the best moment. A wider window gives more chances to catch a light phase. 20 to 30 minutes works well. Set to 0 to turn smart wake off and ramp from the set time. Smart wake is not used for alarms under 90 minutes away.</string>
-    <string name="ramp_duration_info_title">Gradual wake duration</string>
-    <string name="ramp_duration_info_body">How long the alarm sound and screen brightness take to rise from near silent to full. The ramp finishes at your set time. 5 minutes is a good default. Longer feels gentler, but a sound left too quiet for too long can be slept through. Shorter is more assertive.</string>
-    <string name="smart_window_title">Smart wake window</string>
-    <string name="smart_window_desc">Alarm window opens %d min before your set time</string>
-    <string name="smart_window_off">Disabled. Alarm fires exactly on time.</string>
-    <string name="ramp_duration_title">Gradual wake duration</string>
-    <string name="ramp_duration_desc">Sound and light take %d min to reach full intensity</string>
-    <string name="motion_sensitivity_title">Motion sensitivity</string>
-    <string name="motion_sensitivity_low">Low</string>
-    <string name="motion_sensitivity_medium">Medium</string>
-    <string name="motion_sensitivity_high">High</string>
+    <!-- While it rings -->
+    <string name="ring_unnamed">%1$s alarm</string>
+    <string name="ring_full_at">Full sound and light at %1$s</string>
+    <string name="ring_full">Full sound and light</string>
+    <string name="ring_set_for">Set for %1$s</string>
+    <string name="ring_early">Set for %1$s. Early because you moved in your sleep.</string>
+    <string name="ring_snooze">Snooze %1$d&#160;min</string>
+    <string name="ring_stop">Stop</string>
+    <string name="ring_again_at">Rings again at %1$s</string>
+    <string name="ring_snoozed_for">Snoozed for %1$d&#160;min</string>
+    <string name="ring_stopped">Alarm stopped</string>
+    <string name="ring_next">Next ring: %1$s</string>
+    <string name="ring_again_in">Ring again in %1$d&#160;min</string>
 
-    <!-- Sound picker -->
-    <string name="sound_picker_title">Alarm sound</string>
-    <string name="sound_custom">Custom…</string>
+    <!-- The list of alarms -->
+    <string name="alarms">Alarms</string>
+    <string name="new_alarm">New alarm</string>
+    <string name="rings_at">Rings %1$s</string>
+    <!-- %1$s is the time left, %2$s when it starts quietly, %3$s when movement can start it. -->
+    <string name="in_gentle">In %1$s. Starts quietly at %2$s.</string>
+    <string name="in_gentle_or_watch">In %1$s. Starts quietly at %2$s, or from %3$s if you move.</string>
+    <string name="in_gentle_or_sooner">In %1$s. Starts quietly at %2$s, or sooner if you move.</string>
+    <string name="in_gentle_now">In %1$s. Starts quietly.</string>
+    <string name="in_at_once">In %1$s, at full sound from the start.</string>
+    <string name="after_snooze">In %1$s, after a snooze.</string>
+    <string name="turn_one_on">Turn one on, or add your own.</string>
+    <string name="no_alarms_title">No alarms yet</string>
+    <string name="no_alarms_text">Add one and it shows here, with the time until it rings.</string>
+    <string name="cannot_ring_title">%1$s can’t ring yet</string>
+    <string name="cannot_ring_text">Android is blocking exact alarms.</string>
+    <string name="unreadable_title">Your alarms can’t be read</string>
+    <string name="unreadable_text">Close WakeIQ and open it again. If this stays, restart the phone. Until then, set an alarm in another app.</string>
+    <string name="snoozed_until">Snoozed until %1$s</string>
+    <string name="alarm_switch">%1$s alarm</string>
+    <string name="alarm_deleted">%1$s alarm deleted</string>
+    <string name="named_alarm_deleted">%1$s %2$s alarm deleted</string>
+    <string name="undo">Undo</string>
+    <string name="pick_an_alarm">Choose an alarm to change it</string>
 
-    <!-- Nature &amp; Weather -->
+    <!-- One alarm -->
+    <string name="edit_alarm">Edit alarm</string>
+    <string name="delete_alarm">Delete alarm</string>
+    <string name="save_alarm">Save alarm</string>
+    <string name="change_time">Change time</string>
+    <string name="when_should_it_ring">When should it ring?</string>
+    <string name="set_time">Set time</string>
+    <string name="type_it">Type it</string>
+    <string name="use_the_dial">Use the dial</string>
+    <string name="rings_day">Rings %1$s, in %2$s.</string>
+    <string name="rings_once">Rings once, %1$s, in %2$s.</string>
+    <string name="rings_nap">Rings once, %1$s, in %2$s, at full sound from the start.</string>
+    <string name="repeat_on">Repeat on</string>
+    <string name="sound">Sound</string>
+    <string name="change_sound">Change sound</string>
+    <string name="smart_wake">Smart wake</string>
+    <string name="smart_wake_text">Rings up to %1$d&#160;min early if you move, a sign of light sleep.</string>
+    <string name="smart_wake_nap">Off for this one. It needs at least 90&#160;min of sleep before the alarm.</string>
+    <string name="smart_wake_off">Off for every alarm. You can turn it on in Settings.</string>
+    <string name="name_optional">Name (optional)</string>
+    <string name="color">Color</string>
+    <string name="color_none">None</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_rose">Rose</string>
+    <string name="color_sage">Sage</string>
+    <string name="color_ocean">Ocean</string>
+    <string name="color_violet">Violet</string>
+    <string name="discard_title">Discard your changes?</string>
+    <string name="discard_time">The new time, %1$s, won’t be saved. The alarm stays at %2$s.</string>
+    <string name="discard_other">The alarm stays as it was.</string>
+    <string name="discard_new">The new alarm won’t be saved.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+
+    <!-- Sounds -->
+    <string name="choose_file">Choose a file from this phone</string>
+    <string name="choose_file_text">Music or a recording of your own</string>
+    <string name="adding_file">Copying it into WakeIQ</string>
+    <string name="could_not_add_file">WakeIQ can’t play that file. Choose another one.</string>
+    <string name="playing_sample">Playing a sample</string>
+    <string name="own_sound_gone">WakeIQ can’t open it any more</string>
+    <string name="sound_gone">WakeIQ can’t open %1$s any more. Until you choose, it rings with Birds &amp; light rain.</string>
+    <string name="choose_another_sound">Choose another sound for %1$s</string>
+    <string name="choose_sound">Choose a sound</string>
+    <string name="sound_category_nature">Nature</string>
+    <string name="sound_category_farm">Farm</string>
+    <string name="sound_category_music">Music</string>
     <string name="sound_birds_light_rain">Birds &amp; light rain</string>
     <string name="sound_forest_birds">Forest birdsong</string>
     <string name="sound_ocean_coast">Ocean coast</string>
     <string name="sound_stream">Bubbling stream</string>
     <string name="sound_city_rain">Steady city rain</string>
     <string name="sound_thunderstorm">Thunderstorm</string>
-
-    <!-- Farm &amp; Animals -->
     <string name="sound_sheep_horses_dogs">Sheep, horses &amp; dogs</string>
     <string name="sound_crickets_night">Crickets at night</string>
     <string name="sound_morning_roosters">Morning roosters</string>
     <string name="sound_cows">Farm cows</string>
     <string name="sound_summer_field">Summer field at dusk</string>
-
-    <!-- Music &amp; Melodies -->
     <string name="sound_vaquero">Lament of the Vaquero</string>
     <string name="sound_music_box">Music box</string>
     <string name="sound_piano">Piano</string>
     <string name="sound_indian_harp">Indian harp</string>
     <string name="sound_wind_chimes">Wind chimes</string>
 
-    <!-- Sound categories -->
-    <string name="sound_category_nature">Nature &amp; Weather</string>
-    <string name="sound_category_farm">Farm &amp; Animals</string>
-    <string name="sound_category_music">Music &amp; Melodies</string>
+    <!-- What Android has to allow -->
+    <string name="before_the_first_ring">Before the first ring</string>
+    <string name="alarm_is_on">Your %1$s alarm is on</string>
+    <string name="android_needs_ok">Android needs your OK before it can wake you.</string>
+    <string name="all_allowed">Everything your alarms need is allowed.</string>
+    <string name="not_now">Not now</string>
+    <string name="allowed">Allowed</string>
+    <string name="exact_alarms">Exact alarms</string>
+    <string name="exact_alarms_for">Alarms ring at the minute you set.</string>
+    <string name="allow_exact_alarms">Allow exact alarms</string>
+    <string name="without_exact_alarms">Without them, no alarm in WakeIQ can ring.</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_for">The alarm can show on your screen while it rings.</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="without_notifications">Without them, the alarm may not light up your screen.</string>
+    <string name="full_screen">Full screen</string>
+    <string name="full_screen_for">The alarm can show over your lock screen.</string>
+    <string name="allow_full_screen">Allow full screen</string>
+    <string name="without_full_screen">Without it, you have to unlock the phone to stop the alarm.</string>
+    <string name="background_use">Background use</string>
+    <string name="background_use_for">Android won’t close WakeIQ overnight to save battery.</string>
+    <string name="allow_background_use">Allow background use</string>
+    <string name="without_background_use">Without it, Android may close WakeIQ overnight.</string>
 
-    <!-- Alarm firing screen -->
-    <string name="alarm_dismiss">Dismiss</string>
-    <string name="alarm_snooze">Snooze %d min</string>
-    <string name="alarm_dismiss_confirm_title">Dismiss alarm?</string>
-    <string name="alarm_dismiss_confirm_body">Are you sure? The alarm will not ring again until its next scheduled time.</string>
-    <string name="alarm_dismiss_confirm_yes">Yes, dismiss</string>
-    <string name="alarm_dismiss_confirm_no">Keep ringing</string>
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="for_every_alarm">For every alarm</string>
+    <string name="gentle_start">Gentle start</string>
+    <string name="gentle_start_text">How long sound and light take to reach full.</string>
+    <string name="smart_wake_effect">How early an alarm may ring when you move in your sleep.</string>
+    <string name="smart_wake_longest">How early an alarm may ring when you move in your sleep. %1$d&#160;min is the longest.</string>
+    <string name="smart_wake_is_off">Moving in your sleep never makes an alarm ring early.</string>
+    <string name="smart_wake_no_use">Has no effect now. The gentle start already begins earlier.</string>
+    <string name="movement_needed">Movement needed to ring early</string>
+    <string name="movement_little">A little</string>
+    <string name="movement_some">Some</string>
+    <string name="movement_lot">A lot</string>
+    <string name="snooze">Snooze</string>
+    <string name="snooze_text">How long it stays quiet before it rings again.</string>
+    <!-- %1$s is the name of a setting. Read aloud only. -->
+    <string name="less">%1$s, less</string>
+    <string name="more">%1$s, more</string>
+    <string name="this_phone">This phone</string>
+    <string name="warm_screen">Warm screen at night</string>
+    <string name="warm_screen_text">An amber tint in WakeIQ, %1$s to %2$s.</string>
+    <string name="phone_permissions">Phone permissions</string>
+    <string name="permissions_all">Everything your alarms need is allowed.</string>
+    <string name="permissions_missing">Android still blocks something your alarms need.</string>
+    <string name="about">About</string>
+    <string name="how_it_wakes_you">How WakeIQ wakes you</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="source_code">Source code on GitHub</string>
 
-    <!-- Settings screen -->
-    <string name="settings_title">Settings</string>
-    <string name="settings_default_smart_window">Default smart window</string>
-    <string name="settings_default_ramp">Default wake duration</string>
-    <string name="settings_default_sensitivity">Default sensitivity</string>
-    <string name="settings_snooze_duration">Snooze duration</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version">Version %s</string>
-    <string name="settings_source_code">Source code (GitHub)</string>
-    <string name="settings_license">License: MIT</string>
-
-    <!-- Permission setup screen -->
-    <string name="perm_setup_heading">Before we start</string>
-    <string name="perm_setup_subheading">WakeIQ needs a few permissions to wake you reliably. Without the required ones, your alarm may not ring.</string>
-    <string name="perm_setup_required">Required</string>
-    <string name="perm_setup_grant">Grant</string>
-    <string name="perm_setup_continue">Let\'s go</string>
-    <string name="perm_setup_continue_anyway">Continue anyway (alarm may not ring)</string>
-    <string name="perm_setup_warning">One or more required permissions are missing. Some alarms may not ring at all.</string>
-
-    <string name="perm_setup_notif_title">Alarm notifications</string>
-    <string name="perm_setup_notif_body">Without this, the alarm cannot display on your screen or make sound while the app is in the background. Required on Android 13 and above.</string>
-
-    <string name="perm_setup_exact_alarm_title">Exact alarm timing</string>
-    <string name="perm_setup_exact_alarm_body">Without this, WakeIQ cannot schedule your alarm at all and it will not ring.</string>
-
-    <string name="perm_setup_fsi_title">Show over lock screen</string>
-    <string name="perm_setup_fsi_body">Without this, the alarm screen will not appear over your lock screen when the phone is sleeping. Required on Android 14 and above.</string>
-
-    <string name="perm_setup_battery_title">Unrestricted background use</string>
-    <string name="perm_setup_battery_body">Android can kill WakeIQ to save battery before your alarm fires. Exempting the app from battery optimisation prevents this.</string>
-
-    <string name="perm_setup_dnd_title">Override Do Not Disturb</string>
-    <string name="perm_setup_dnd_body">Lets the alarm show and sound through Do Not Disturb. Tap Grant, then switch on WakeIQ in the Do Not Disturb access list.</string>
-
-    <!-- Permission warning banner on home screen -->
-    <string name="perm_banner_title">Alarm may not ring</string>
-    <string name="perm_banner_body">Required permissions are missing.</string>
-    <string name="perm_banner_fix">Fix</string>
-
-    <!-- Permissions -->
-    <string name="perm_rationale_exact_alarm_title">Exact alarm timing</string>
-    <string name="perm_rationale_exact_alarm_body">Without this permission, WakeIQ cannot schedule your alarm at all and it will not ring. Tap \"Allow\" to open Settings and enable exact alarms for WakeIQ.</string>
-    <string name="perm_rationale_notifications_title">Alarm notification</string>
-    <string name="perm_rationale_notifications_body">Shows a persistent notification while your alarm is active. Without it, the alarm cannot display on your screen.</string>
-    <string name="perm_rationale_audio_title">Custom alarm sounds</string>
-    <string name="perm_rationale_audio_body">Needed to play audio files you choose from your device. Without it, only bundled sounds are available.</string>
-    <string name="custom_sound_unavailable_warning">WakeIQ can no longer read this sound file (it may have been moved, deleted, or access revoked). A bundled sound will play instead until you pick a new file.</string>
-    <string name="perm_rationale_write_settings_title">Screen brightness</string>
-    <string name="perm_rationale_write_settings_body">Allows the alarm to gradually brighten your screen. Without it, the brightness ramp feature is disabled.</string>
-    <string name="perm_rationale_boot_title">Survive device restart</string>
-    <string name="perm_rationale_boot_body">Re-registers your alarms after the device reboots. Without it, alarms are lost when you restart your phone.</string>
-    <string name="perm_open_settings">Open Settings</string>
-    <string name="perm_skip">Skip (disables this feature)</string>
-    <string name="perm_allow">Allow</string>
+    <!-- Updates. %1$s is a version such as 0.2.1. -->
+    <string name="updates">Updates</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_by_itself">Update by itself</string>
+    <string name="update_by_itself_text">Downloads on Wi-Fi and installs when no alarm is near.</string>
+    <string name="update_none">This is the newest version.</string>
+    <string name="update_not_yet">Looks for a new version about once a day.</string>
+    <string name="update_not_checked">Not checked for a new version.</string>
+    <string name="update_checking">Looking for a new version</string>
+    <string name="update_downloading">Downloading version %1$s</string>
+    <string name="update_waiting">Version %1$s is ready. It installs on Wi-Fi, when no alarm is near.</string>
+    <string name="update_waiting_press">Version %1$s can be installed.</string>
+    <string name="update_installing">Installing version %1$s</string>
+    <string name="update_failed">Could not reach GitHub or finish the update. It tries again within a day.</string>
+    <string name="update_failed_press">Could not reach GitHub or finish the update.</string>
+    <string name="update_refused">Version %1$s was not a genuine WakeIQ file, so it was not installed.</string>
+    <string name="check_now">Check now</string>
+    <string name="install_now">Install now</string>
+    <string name="update_ready">Version %1$s is ready</string>
+    <string name="update_needs_press">Android asks you before it installs this one.</string>
+    <string name="update_needs_allowing">Allow WakeIQ to install its own updates. Android asks this once.</string>
+    <string name="update_install">Install update</string>
+    <string name="update_allow">Allow updates</string>
+    <string name="update_open_to_install">Open WakeIQ to install it.</string>
 
     <!-- Notifications -->
-    <string name="notif_channel_alarm_name">Alarm</string>
-    <string name="notif_channel_alarm_desc">Active alarm notifications</string>
-    <string name="notif_alarm_title">Wake up!</string>
-    <string name="notif_alarm_body">%s</string>
-    <string name="notif_alarm_dismiss">Dismiss</string>
-    <string name="notif_alarm_snooze">Snooze</string>
+    <string name="notif_channel_ring">Ringing alarms</string>
+    <string name="notif_channel_watch">Smart wake</string>
+    <string name="notif_ring_text">Press to snooze or stop</string>
+    <string name="notif_watch_title">Smart wake is on</string>
+    <string name="notif_watch_text">Your alarm rings at %1$s, or sooner if you move</string>
 
-    <!-- Tooltip / explainer strings -->
-    <string name="smart_wake_label">Smart wake</string>
-    <string name="smart_wake_info_button">About Smart wake</string>
-    <string name="smart_wake_nap_unavailable">Not available for alarms under 90 minutes away</string>
-    <string name="smart_wake_tooltip_title">What is Smart wake?</string>
-    <string name="smart_wake_tooltip_body">Most alarm apps yank you out of deep sleep, causing grogginess. WakeIQ is different.\n\nHuman sleep moves through cycles of light (N1/N2), deep (N3/slow-wave), and REM stages roughly every 90 minutes. Waking during deep sleep causes sleep inertia (that heavy, foggy feeling).\n\nSmart wake monitors your phone\'s accelerometer during a window before your alarm. More movement = lighter sleep stage. If light sleep is detected early, the alarm triggers then so you surface naturally. If no light sleep is detected, the alarm fires at your set time as normal.\n\nConfigure the window duration in Settings.</string>
-    <string name="motion_sensitivity_tooltip_title">Why motion sensitivity?</string>
-    <string name="motion_sensitivity_tooltip_body">Your phone\'s accelerometer detects movement during sleep. More movement = lighter sleep stage.\n\nLow: requires significant movement to trigger early wake.\nMedium: recommended for most people.\nHigh: triggers on subtle shifts, best for light sleepers.</string>
-    <string name="repeat_daily">Daily</string>
-    <string name="repeat_mode_once">Once</string>
-    <string name="repeat_mode_repeat">Repeat</string>
-    <string name="repeat_mode_once_hint">Rings once, then switches off</string>
-    <string name="tooltip_ok">Got it</string>
+    <!-- How WakeIQ wakes you -->
+    <string name="about_gentle_title">It starts almost silent</string>
+    <string name="about_gentle_text">Sound and light begin low and rise together, so they are full at the time you set. How long that takes is the gentle start in Settings.</string>
+    <string name="about_smart_title">It looks for light sleep</string>
+    <string name="about_smart_text">Sleep moves between light and deep, in rounds of about 90 minutes. Being woken from deep sleep can leave you groggy for a while. With smart wake, the phone feels for movement before your alarm. Movement is a sign of light sleep, so the alarm starts then. If you lie still, it rings as set. Leave the phone on the mattress, near your pillow.</string>
+    <string name="about_insist_title">It does not give up</string>
+    <string name="about_insist_text">Once it is at full sound, WakeIQ changes to another sound every two minutes, in case you have got used to the first one. It rings until you stop it.</string>
+    <string name="about_nap_title">Naps ring at once</string>
+    <string name="about_nap_text">An alarm that rings once and is less than 90 minutes away starts at full sound, without smart wake.</string>
+    <string name="about_free_title">It is free</string>
+    <string name="about_free_text">WakeIQ is open source under the MIT License. No ads, no tracking, nothing to buy.</string>
 
-    <!-- Warm hue / display settings -->
-    <string name="warm_hue_title">Alarm card colour</string>
-    <string name="warm_hue_none">Default</string>
-    <string name="warm_hue_amber">Amber</string>
-    <string name="warm_hue_rose">Rose</string>
-    <string name="warm_hue_sage">Sage</string>
-    <string name="warm_hue_ocean">Ocean</string>
-    <string name="warm_hue_violet">Violet</string>
-
-    <!-- Clock format -->
-    <string name="settings_24_hour_clock">24-hour clock</string>
-
-    <!-- Blue light reduction -->
-    <string name="blue_light_title">Reduce blue light</string>
-    <string name="blue_light_desc">Warm tint within app, 6 pm – 6 am</string>
-    <string name="blue_light_tooltip_title">Why reduce blue light?</string>
-    <string name="blue_light_tooltip_body">Blue light from screens suppresses melatonin, the hormone that tells your body it\'s time to sleep. Reducing blue light in the evenings helps you fall asleep faster and improves sleep quality.\n\nThis filter only affects WakeIQ, not your device\'s global display.</string>
-
-    <!-- About section -->
-    <string name="about_title">About</string>
-    <string name="about_science_title">Scientifically designed</string>
-    <string name="about_science_body">Human sleep moves through cycles of light (N1/N2), deep slow-wave (N3), and REM stages every ~90 minutes. Waking during deep sleep causes sleep inertia (that heavy, foggy feeling that can last hours).\n\nWakeIQ uses your phone\'s accelerometer to detect movement patterns during sleep. More movement = lighter sleep stage. It targets your lightest phase within a configurable window before your alarm time, so you wake during N1 or N2 when you surface naturally refreshed, never dragged from deep sleep.</string>
-    <string name="about_gradual_wake_title">Wakes you gently, never with a jolt</string>
-    <string name="about_gradual_wake_body">Your alarm never blares suddenly. Sound begins at barely a whisper, then gently rises over the first two minutes. By five minutes it reaches full volume and stays there.\n\nIf you sleep through it, WakeIQ keeps trying; automatically switching to a different sound every two minutes so your brain gets a fresh signal. No sudden shock. Just a persistent, ever-louder nudge toward waking.</string>
-    <string name="about_privacy_title">Your data stays on your phone, always</string>
-    <string name="about_privacy_body">WakeIQ never collects, records, or sells any data about you. No analytics. No usage tracking. No telemetry. No silent background uploads. Everything the app knows about you (your alarms, your preferences, your sleep patterns) lives only on your device and never goes anywhere.</string>
-    <string name="about_description">WakeIQ is genuinely free, open-source software released under the MIT License. There is no catch, no premium tier, and no upsell, ever. You are never expected to pay.</string>
-    <string name="about_mit_badge">MIT License · free forever · no ads · no tracking · no data collection</string>
-    <string name="about_github_button">View source on GitHub</string>
+    <!-- Privacy policy, the short form of PRIVACY.md -->
+    <string name="privacy_short_title">The short version</string>
+    <string name="privacy_short_full">WakeIQ collects nothing about you. Your alarms, sounds and settings stay on this phone. The only thing it does on the internet is look for its own updates.</string>
+    <string name="privacy_short_foss">WakeIQ collects nothing about you. Your alarms, sounds and settings stay on this phone. This build cannot use the internet at all.</string>
+    <string name="privacy_phone_title">What stays on this phone</string>
+    <string name="privacy_phone_text">Your alarms, when each last rang, your settings, and a copy of any sound file you choose. Movement is felt only while smart wake is on. It is looked at in the moment and never kept. There is no account, no analytics and no advertising.</string>
+    <string name="privacy_updates_title">Looking for updates</string>
+    <string name="privacy_updates_text">About once a day and when you open the app, WakeIQ asks GitHub which version is the newest, and downloads it from there. GitHub sees your internet address, as any website does, and that WakeIQ is asking. Nothing about you, your alarms or your phone is sent. You can turn this off in Settings, under Update by itself.</string>
+    <string name="privacy_permissions_title">What Android allows it</string>
+    <string name="privacy_permissions_full">Setting exact alarms, showing the alarm over the lock screen, staying awake while it rings, starting again after a restart, and downloading and installing its own updates. Each one serves only that.</string>
+    <string name="privacy_permissions_foss">Setting exact alarms, showing the alarm over the lock screen, staying awake while it rings, and starting again after a restart. Each one serves only that.</string>
+    <string name="privacy_contact_title">Questions</string>
+    <string name="privacy_contact_text">The source code is public, so anyone can check this. You can ask on GitHub.</string>
+    <string name="open_an_issue">Ask on GitHub</string>
+    <string name="privacy_date">Last changed on December 31, 2026</string>
 </resources>

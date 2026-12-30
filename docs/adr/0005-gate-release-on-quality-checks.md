@@ -4,8 +4,9 @@ Date: 2026-08-22
 
 ## Status
 
-Accepted. Since ADR 0008 CI is started by hand: run it on `main` before tagging, because only it
-runs the `instrumented` job.
+Accepted. Since ADR 0008 CI is started by hand: run it on the branch before merging, because only it
+runs the `instrumented` job. Since 2026-12-31 the release is started by hand too, on `main`, and
+creates its tag itself once everything has passed.
 
 ## Context
 
