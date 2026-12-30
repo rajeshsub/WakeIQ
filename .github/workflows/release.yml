@@ -122,12 +122,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          signer() { "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+          # Build tools 37 write "V2 Signer: certificate", the ones before "Signer #1 certificate".
+          signer() {
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$1" |
+              sed -nE 's/^.*Signer.* certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | sort -u
+          }
           mkdir last
           gh release download --pattern app-full-release.apk --dir last
           last="$(signer last/app-full-release.apk)"
+          [ -n "$last" ] || { echo "::error::The signer of the last release could not be read."; exit 1; }
           for apk in release/*.apk; do
-            [ -n "$last" ] && [ "$(signer "$apk")" = "$last" ] || { echo "::error::$apk has another signer."; exit 1; }
+            [ "$(signer "$apk")" = "$last" ] || { echo "::error::$apk has another signer."; exit 1; }
           done
 
       - name: Record which commit built them
