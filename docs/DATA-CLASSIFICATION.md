@@ -3,8 +3,10 @@
 Field-to-treatment table, per the engineering-standards rule 8 requirement to
 classify every stored field before writing storage code. WakeIQ stores
 everything locally, on-device, only (see [PRIVACY.md](../PRIVACY.md)): no
-network stack, no `INTERNET` permission, no account or auth system, no
-credentials of any kind. Every field below falls in the **plaintext**
+account or auth system, no credentials of any kind. The `full` build uses the
+internet for one thing, its own updates, and sends nothing below. The
+alarms and settings are in device-protected storage, which opens before the
+first unlock ([ADR 0010](adr/0010-alarms-before-the-first-unlock.md)). Every field below falls in the **plaintext**
 bucket - none of it is a verify-only secret (no hashing applies) and none of
 it is reproducible sensitive data such as PII, tokens, or financial data (no
 encryption applies).
@@ -17,10 +19,10 @@ encryption applies).
 | `hour`, `minute` | Alarm fire time | Plaintext |
 | `daysOfWeek` | Recurrence days | Plaintext |
 | `isEnabled` | Alarm on/off | Plaintext |
-| `soundType`, `bundledSoundName`, `customUri` | Sound selection; `customUri` may point at a user-chosen local audio file, never transmitted | Plaintext |
-| `peakVolume`, `smartWindowMinutes`, `rampDurationMinutes` | Ramp configuration | Plaintext |
-| `motionSensitivity` | Motion-detection setting | Plaintext |
-| `snoozeMinutes` | Snooze duration | Plaintext |
+| `soundType`, `bundledSoundName`, `customUri` | Sound selection; `customUri` points at the app's own copy of an audio file the user chose, never transmitted | Plaintext |
+| `peakVolume` | How loud it gets | Plaintext |
+| `onceOn`, `isNap` | The day of a one-time alarm, and whether it is a nap | Plaintext |
+| `lastRingAt`, `snoozedUntil` | The set time it last rang for, and the end of a snooze | Plaintext |
 | `label` | User-entered free-text alarm name | Plaintext |
 | `useSmartWake`, `colorIndex` | Display/behavior config | Plaintext |
 
@@ -28,9 +30,17 @@ encryption applies).
 
 | Field | Description | Bucket |
 |---|---|---|
-| `smart_window_minutes`, `ramp_duration_minutes`, `motion_sensitivity`, `snooze_duration_minutes` | Default values for new alarms | Plaintext |
-| `blue_light_reduction_enabled`, `use_24_hour_clock` | Display preferences | Plaintext |
-| `default_alarm_seeded` | Internal onboarding-state flag | Plaintext |
+| `smart_window_minutes`, `ramp_duration_minutes`, `motion_sensitivity`, `snooze_duration_minutes` | Settings shared by all alarms | Plaintext |
+| `blue_light_reduction_enabled` | Display preference | Plaintext |
+| `updates_by_themselves` | Whether the app updates itself | Plaintext |
+| `default_alarm_seeded`, `permissions_shown` | Internal onboarding-state flags | Plaintext |
+
+## Updates (`full` build only)
+
+| Field | Description | Bucket |
+|---|---|---|
+| `updates` preferences | The version that waits for a press, and the checksum of a refused file | Plaintext |
+| `files/updates/*.apk` | The downloaded release, deleted at the next look for a version | Public |
 
 ## Why no field needs hashing or encryption
 
@@ -39,7 +49,9 @@ encryption applies).
 - No PII, auth tokens, financial data, or OTP secrets are collected or
   stored -> the alarm label is free text the user enters for their own
   device display, not personal data collected or transmitted anywhere.
-- No network calls exist, so there is no transport to secure with TLS.
+- The only network calls ask GitHub for the latest release and download it, over HTTPS. The file is
+  trusted for its signature and checksum, not for where it came from
+  ([ADR 0011](adr/0011-the-app-updates-itself.md)).
 
 Re-classify this table before adding any field that could hold PII, a
 credential, or anything transmitted off-device.

@@ -21,8 +21,8 @@ android {
         applicationId = "com.wakeiq"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "0.1.5"
+        versionCode = 4
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "com.wakeiq.HiltTestRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -55,10 +55,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -96,6 +93,11 @@ android {
 // Regenerate after any dependency add/bump: ./gradlew :app:dependencies --write-locks
 dependencyLocking {
     lockAllConfigurations()
+}
+
+// The shape of each database version, so a migration can be checked against the real thing.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 ktlint {
@@ -164,11 +166,12 @@ kover {
                     classes(*generatedCode)
                     classes(
                         "*ScreenKt*",
+                        // Drawings.
+                        "*SunriseKt*",
+                        "com.wakeiq.presentation.common.Glyphs*",
                         "com.wakeiq.presentation.theme.*",
                         "com.wakeiq.presentation.navigation.*",
                         "com.wakeiq.MainActivityKt",
-                        // DataStore delegate facade: pure wiring, sibling to the excluded AppPreferences.
-                        "com.wakeiq.data.preferences.AppPreferencesKt",
                     )
                     annotatedBy(
                         "dagger.hilt.android.AndroidEntryPoint",
@@ -251,7 +254,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.work.runtime.ktx)
 
     // Compose
     implementation(platform(libs.compose.bom))
@@ -259,14 +261,11 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
 
     // Hilt
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
-    implementation(libs.hilt.work)
     ksp(libs.hilt.compiler)
-    ksp(libs.androidx.hilt.compiler)
 
     // Room
     implementation(libs.room.runtime)
@@ -275,13 +274,15 @@ dependencies {
 
     // Media3
     implementation(libs.media3.exoplayer)
-    implementation(libs.media3.session)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
     // Serialization
     implementation(libs.kotlinx.serialization.json)
+
+    // Updates, in the build that has them
+    "fullImplementation"(libs.androidx.work.runtime.ktx)
 
     // Logging / observability
     implementation(libs.timber)

@@ -2,13 +2,14 @@ package com.wakeiq.data.db
 
 import com.wakeiq.domain.model.Alarm
 import com.wakeiq.domain.model.BundledSound
-import com.wakeiq.domain.model.MotionSensitivity
 import com.wakeiq.domain.model.SoundConfig
 import com.wakeiq.domain.model.SoundType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 
 class AlarmEntityMapperTest {
 
@@ -22,13 +23,13 @@ class AlarmEntityMapperTest {
         bundledSoundName = bundledSoundName,
         customUri = null,
         peakVolume = 0.7f,
-        smartWindowMinutes = 20,
-        rampDurationMinutes = 10,
-        motionSensitivity = MotionSensitivity.HIGH.name,
-        snoozeMinutes = 5,
         label = "Morning",
         useSmartWake = true,
         colorIndex = 2,
+        onceOn = null,
+        isNap = false,
+        lastRingAt = null,
+        snoozedUntil = null,
     )
 
     @Test
@@ -39,10 +40,22 @@ class AlarmEntityMapperTest {
             minute = 45,
             daysOfWeek = setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
             soundConfig = SoundConfig(type = SoundType.BUNDLED, bundledSound = BundledSound.PIANO, peakVolume = 0.6f),
-            motionSensitivity = MotionSensitivity.LOW,
-            snoozeMinutes = 7,
             label = "Gym",
             colorIndex = 4,
+            lastRingAt = Instant.parse("2026-06-01T21:00:00Z"),
+            snoozedUntil = Instant.parse("2026-06-01T21:09:00.123Z"),
+        )
+        assertEquals(alarm, alarm.toEntity().toDomain())
+    }
+
+    @Test
+    fun `an own sound, the day of a one-time alarm and a nap survive the round trip`() {
+        val alarm = Alarm(
+            hour = 14,
+            minute = 0,
+            soundConfig = SoundConfig(type = SoundType.CUSTOM, customUri = "file:///sounds/1/raga.mp3"),
+            onceOn = LocalDate.of(2026, 6, 2),
+            isNap = true,
         )
         assertEquals(alarm, alarm.toEntity().toDomain())
     }

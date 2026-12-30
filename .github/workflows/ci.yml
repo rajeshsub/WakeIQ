@@ -104,6 +104,7 @@ jobs:
           pip install --user diff-cover==10.5.1
           ~/.local/bin/diff-cover app/build/reports/kover/reportLogic.xml \
             --compare-branch=origin/main \
+            --src-roots app/src/main/kotlin app/src/full/kotlin \
             --fail-under=80
 
       - name: Build debug APK
@@ -201,7 +202,7 @@ jobs:
     name: Instrumented Tests
     runs-on: ubuntu-latest
     needs: quality
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
 
@@ -259,6 +260,7 @@ jobs:
             adb logcat > logcat-attempt-1.txt &
             LOGCAT_PID=$!
             ./gradlew connectedFullDebugAndroidTest
+            .github/scripts/release-build-starts.sh
             EXIT_CODE=$?
             kill $LOGCAT_PID || true
             exit $EXIT_CODE
@@ -277,6 +279,7 @@ jobs:
             adb logcat > logcat-attempt-2.txt &
             LOGCAT_PID=$!
             ./gradlew connectedFullDebugAndroidTest
+            .github/scripts/release-build-starts.sh
             EXIT_CODE=$?
             kill $LOGCAT_PID || true
             exit $EXIT_CODE

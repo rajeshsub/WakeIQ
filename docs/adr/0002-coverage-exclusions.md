@@ -4,7 +4,8 @@ Date: 2026-06-26
 
 ## Status
 
-Accepted
+Accepted. The rule stands. The names below are from June 2026: ADR 0009 moved the alarm rules to
+`domain/alarm`, and the settings and permission screens now have unit tests instead of the marker.
 
 ## Context
 

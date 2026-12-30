@@ -1,12 +1,22 @@
 name: Release
 
+# Checks, signs and publishes the head of main as one version. Started by hand only: Actions >
+# Release > Run workflow, with the version. See README, "Making a release".
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, such as 0.2.1
+        required: true
+        type: string
+      test:
+        description: Only a test. It is marked as a prerelease, and phones do not update to it.
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -14,12 +24,45 @@ permissions:
 jobs:
   release:
     name: Build & Publish Release
+    # Only from main, so only reviewed code is released.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
+      # To create the tag and the release.
       contents: write
+      # To sign the record of which commit built the APKs.
+      id-token: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # All tags, to compare the version with earlier ones.
+          fetch-depth: 0
+          # The hooks and Gradle below have no business with the right to write here.
+          persist-credentials: false
+
+      - name: Check the version
+        # The input reaches the shell only through the environment.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The version must look like 0.2.1."
+          grep -qF "versionName = \"$VERSION\"" app/build.gradle.kts || fail "app/build.gradle.kts has another version."
+          code="$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)"
+          [ -s "fastlane/metadata/android/en-US/changelogs/$code.txt" ] || fail "There is no changelog for version code $code."
+          git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null && fail "v$VERSION is already released."
+          # Left by a run that failed at the last step. Two drafts of one version would be mixed up.
+          gh release view "v$VERSION" > /dev/null 2>&1 && fail "There is a draft of v$VERSION. Delete it first."
+          newest="$( { git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; echo "v$VERSION"; } | sort -V | tail -1)"
+          [ "$newest" = "v$VERSION" ] || fail "v$VERSION is not newer than $newest."
+          # A phone takes only a higher code, so a release without one would never reach it.
+          old="$(git show "$(git describe --tags --abbrev=0 --match 'v*')":app/build.gradle.kts | sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p')"
+          [ "$code" -gt "$old" ] || fail "versionCode $code is not above $old, the last release's."
+          echo "NOTES=fastlane/metadata/android/en-US/changelogs/$code.txt" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -40,9 +83,8 @@ jobs:
         with:
           python-version: '3.x'
 
-      # Re-run the quality gate against the tagged commit before signing: a tag
-      # is not proof `ci.yml` ran (or passed) against this exact commit.
-      # See docs/adr/0005-gate-release-on-quality-checks.md.
+      # The quality gate runs again before signing: a merge is not proof that it passed on this
+      # exact commit. See docs/adr/0005-gate-release-on-quality-checks.md.
       - name: Lint, format and hygiene checks (pre-commit)
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
@@ -50,7 +92,9 @@ jobs:
         run: ./gradlew testFullDebugUnitTest
 
       - name: Decode keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > keystore.jks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 --decode > keystore.jks
 
       - name: Build signed release APKs
         run: ./gradlew assembleFullRelease assembleFossRelease
@@ -59,32 +103,50 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
 
-      # Published alongside every release so a stranger can verify the
-      # download without trusting GitHub alone. See rule 28 / README "Verifying
-      # a release".
-      # sha256sum records the exact path it's given as the filename inside the
-      # .sha256 file; `sha256sum -c` then requires a file by that same name in
-      # the verifier's working directory. GitHub Releases uploads flatten all
-      # assets into one directory, so the hash must be taken with the bare
-      # filename, not the build-output subdirectory path, or `sha256sum -c`
-      # fails to find e.g. "full/release/app-full-release.apk" post-download.
-      - name: Generate checksums
-        run: |
-          (cd app/build/outputs/apk/full/release && sha256sum app-full-release.apk) \
-            > app/build/outputs/apk/app-full-release.apk.sha256
-          (cd app/build/outputs/apk/foss/release && sha256sum app-foss-release.apk) \
-            > app/build/outputs/apk/app-foss-release.apk.sha256
-
-      - name: Upload signed APKs to GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          files: |
-            app/build/outputs/apk/full/release/app-full-release.apk
-            app/build/outputs/apk/foss/release/app-foss-release.apk
-            app/build/outputs/apk/app-full-release.apk.sha256
-            app/build/outputs/apk/app-foss-release.apk.sha256
-          generate_release_notes: true
-
       - name: Clean up keystore
         if: always()
         run: rm -f keystore.jks
+
+      # sha256sum writes down the name it is given, and "sha256sum -c" looks for a file of that name,
+      # so all files are put into one folder first, as they are on the release page.
+      - name: Collect the files and their checksums
+        run: |
+          mkdir release
+          cp app/build/outputs/apk/full/release/app-full-release.apk release/
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk release/
+          cd release
+          for apk in *.apk; do sha256sum "$apk" > "$apk.sha256"; done
+
+      # An APK signed with another key could not be installed over the one on a phone.
+      - name: Check that the signer is the last release's
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          signer() { "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+          mkdir last
+          gh release download --pattern app-full-release.apk --dir last
+          last="$(signer last/app-full-release.apk)"
+          for apk in release/*.apk; do
+            [ -n "$last" ] && [ "$(signer "$apk")" = "$last" ] || { echo "::error::$apk has another signer."; exit 1; }
+          done
+
+      - name: Record which commit built them
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.apk
+
+      # Files first, then the tag and the release in one step: until it is published, a draft is seen
+      # by nobody, so no phone finds a release without its file.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TEST: ${{ inputs.test }}
+        run: |
+          gh release create "v$VERSION" release/* --draft --target "$GITHUB_SHA" \
+            --title "WakeIQ $VERSION" --notes-file "$NOTES" --prerelease="$TEST"
+          if [ "$TEST" = true ]; then
+            gh release edit "v$VERSION" --draft=false
+          else
+            gh release edit "v$VERSION" --draft=false --latest
+          fi

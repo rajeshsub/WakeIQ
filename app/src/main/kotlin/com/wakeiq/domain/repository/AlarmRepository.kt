@@ -5,8 +5,10 @@ import kotlinx.coroutines.flow.Flow
 
 interface AlarmRepository {
     fun observeAll(): Flow<List<Alarm>>
+    suspend fun getAll(): List<Alarm>
     suspend fun getById(id: Long): Alarm?
+
+    /** Adds the alarm, or replaces the one with its id. Returns the id. */
     suspend fun save(alarm: Alarm): Long
-    suspend fun delete(alarm: Alarm)
-    suspend fun setEnabled(id: Long, enabled: Boolean)
+    suspend fun delete(id: Long)
 }

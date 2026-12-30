@@ -20,35 +20,34 @@ This is not a minor inconvenience. A University of Colorado Boulder study found 
 
 ## How WakeIQ works
 
-WakeIQ starts the alarm 30 minutes before your set time, beginning at near-silence. Sound rises gradually over your configured ramp duration and reaches full volume by your hard deadline.
+WakeIQ starts almost silent, a few minutes before your set time. Sound and light rise together and are full at the time you set.
 
-The mechanism is passive. Auditory arousal thresholds (the minimum sound intensity required to wake a sleeper) vary dramatically and predictably with sleep stage. In deep NREM (N3), the brain requires significantly louder stimulation to rouse than in light sleep (N1, N2) or REM. As WakeIQ's sound gradually increases:
+- In deep sleep (N3) the brain needs a much louder sound to wake than in light sleep (N1, N2) or REM. A quiet start leaves you asleep there.
+- In a lighter stage the same sound is enough, so you surface gently instead of being jolted.
+- With **smart wake**, the phone also feels for movement in the last 30 minutes. Movement is a sign of light sleep, so the alarm starts then. If you lie still, it rings as set. Leave the phone on the mattress, near your pillow.
 
-- While you are in N3, the sound stays below your brain's arousal threshold. You are not disturbed and you do not wake.
-- As you naturally cycle into a lighter stage, your threshold drops. The sound, now at a moderate level, is sufficient to rouse you gently.
-- You surface gradually rather than being jolted. Your brain has time to transition.
+At full sound WakeIQ changes to another sound every two minutes, and it rings until you stop it.
 
-If you stay in a light stage through the entire window, the sound reaches full volume at your deadline. No sleep stage detection required. This assumes WakeIQ actually has the permissions it needs to schedule and ring the alarm — see [Permissions](#permissions) below for what happens, and what WakeIQ tells you in-app, when one of those is missing.
+**On sound choice:** A 2020 peer-reviewed study (McFarlane et al., *PLoS ONE*) found that melodic alarm sounds showed a statistically significant relationship to reductions in perceived sleep inertia, while harsh or unmelodic sounds increased it. WakeIQ's own sounds are chosen accordingly. Your own familiar audio works well too.
 
-**On sound choice:** A 2020 peer-reviewed study (McFarlane et al., *PLoS ONE*) found that melodic alarm sounds showed a statistically significant relationship to reductions in perceived sleep inertia, while harsh or unmelodic sounds increased it. WakeIQ's bundled sounds are chosen accordingly. Your own familiar, meaningful audio works particularly well.
-
-**On ramp length:** The 5-minute default is a comfort setting. Shorter if you need a more assertive wake. Longer if 5 minutes feels abrupt. Treat it as personal preference, not a clinical parameter.
+**On the gentle start:** The standard 5 minutes is for comfort. Choose less for a firmer wake, more if 5 minutes feels abrupt.
 
 ---
 
 ## Features
 
-- Recurring alarms by day of week, or one-shot
-- 30-minute smart window before your set time (configurable 0–30 min)
-- Gradual sound ramp: configurable 1–15 min, defaults to 5 min
-- Screen brightness ramps alongside sound
-- Includes natural and melodic alarm sounds across nature, farm, and music categories, chosen for sleep-inertia-reducing properties. Custom audio from device storage also supported.
-- Preview the sound options available for alarms
-- Motion detection enhancement (Wear OS wrist or phone-on-mattress): optional early trigger if light sleep is confirmed before the ramp start
-- Warm colour themes (Amber, Rose, Sage, Ocean, Violet)
-- Blue light reduction tint from 6 pm to 6 am
-- Snooze support
-- Two sensible default alarms on first launch (Weekdays 6:00 am, Weekends 7:00 am), both off until enabled
+- Alarms for any days of the week, or once
+- The list tells when the next alarm rings, and what on the phone would stop it
+- Gentle start of 1 to 15 minutes, with a sunrise on the screen
+- Smart wake, up to 30 minutes early
+- Naps ring at full sound at once: an alarm that rings once and is less than 90 minutes away
+- 16 sounds from nature, the farm and music, or a file of your own
+- Snooze of 1 to 30 minutes, and "Ring again" for when you stopped it half asleep
+- Undo after deleting an alarm
+- Rings after a restart that nobody unlocked, and at the local time when you travel
+- An amber tint in the app from 6 PM to 6 AM
+- Light and dark, in your wallpaper's colors; two panes on a tablet
+- Updates itself (full build)
 
 ---
 
@@ -66,37 +65,41 @@ If you stay in a light stage through the entire window, the sound reaches full v
 
 ---
 
-## Free, open source and private forever.
+## Free, open source and private
 
-WakeIQ costs nothing. It has no premium tier, recurring subscriptions or locked features. Everything is available for all users.
+WakeIQ costs nothing. It has no premium tier, subscriptions or locked features, and no advertisements.
 
-**No advertisements, ever.** The app is free and contains zero ads: no banners, interstitials or sponsored content.
+It has no analytics, crash reports, accounts or servers. Your alarms and settings stay on your phone. The full build uses the internet for one thing: about once a day it asks GitHub which version is the newest, and downloads it from there. It sends nothing about you, and you can turn it off in Settings. The FOSS build has no internet permission at all. See the [privacy policy](PRIVACY.md).
 
-Your data never leaves your device. No analytics, telemetry, crash reporting or remote servers. Nothing is transmitted anywhere. Your sleep patterns are yours.
+---
+
+## Installing and updating
+
+Download the APK from [GitHub Releases](https://github.com/rajeshsub/WakeIQ/releases/latest):
+
+- `app-full-release.apk` updates itself from then on. By itself it downloads on Wi-Fi only and never installs within two hours of an alarm. Android asks once whether WakeIQ may install apps.
+- `app-foss-release.apk` never uses the internet, so you update it yourself.
+
+Version 0.1.5 and older cannot update themselves. Install 0.2.0 over them once; your alarms stay.
+
+**If alarms do not ring on time:** some makers (Xiaomi, Huawei, Oppo, Vivo, Samsung and others) close apps overnight in their own way, whatever Android says. Allow WakeIQ to start by itself and to run in the background in your phone's battery settings. [dontkillmyapp.com](https://dontkillmyapp.com) shows where for each maker.
 
 ---
 
 ## Permissions
 
-| Permission | Why | If denied |
+| Permission | Why | Without it |
 |---|---|---|
-| `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` | Fire at precisely the time you set | **The alarm is never scheduled and will not ring at all** ([`AlarmScheduler.schedule()`](app/src/main/kotlin/com/wakeiq/data/alarm/AlarmScheduler.kt) refuses to schedule without it). Surfaced on the Permissions screen and as a persistent warning banner on the Home screen. |
-| `RECEIVE_BOOT_COMPLETED` | Re-register alarms after restart | Alarms lost on reboot |
-| `WAKE_LOCK` | Keep CPU alive with screen off | Alarm may not fire when idle |
-| `FOREGROUND_SERVICE` | Run alarm service the OS won't kill | OS may silence the alarm |
-| `POST_NOTIFICATIONS` | Show alarm notification | The alarm still rings and still shows full-screen (the foreground service and audio do not require this permission), but there is no visible notification and no snooze/dismiss controls in the notification shade. Surfaced on the Permissions screen and Home banner. |
-| `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE` | Load custom audio files | A custom sound whose file access has since been revoked (moved, deleted, permission revoked) automatically falls back to a bundled sound at alarm time rather than ringing silently. This is checked and surfaced in-app on the alarm edit screen (both when picking a new file and when reopening an alarm that already has one), not only discovered at 6 a.m. |
-| `WRITE_SETTINGS` | Control screen brightness | Brightness ramp disabled |
-| `HIGH_SAMPLING_RATE_SENSORS` | Wrist/mattress accelerometer for early-trigger detection | Optional detection less precise; ramp still works fully |
-| `DISABLE_KEYGUARD` | Show alarm screen over lock screen | Alarm shows behind lock screen |
-| `USE_FULL_SCREEN_INTENT` (API 34+) | Launch the alarm UI over the lock screen automatically | Falls back to a direct activity launch, which works within the background-activity-start exemption granted when the alarm fires (see [ARCHITECTURE.md](ARCHITECTURE.md)). Surfaced on the Permissions screen and Home banner. |
+| `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12) | Ring to the minute | **Nothing rings.** Only Android 12 lets you take it away. |
+| `POST_NOTIFICATIONS` | Show the alarm while it rings | It still sounds, but the ringing screen may not appear |
+| `USE_FULL_SCREEN_INTENT` | Show the alarm over the lock screen | You unlock the phone to stop it |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Ask Android not to close WakeIQ overnight | Some phones may close it |
+| `RECEIVE_BOOT_COMPLETED` | Set the alarms again after a restart | |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE` | Keep ringing until you stop it | |
+| `INTERNET`, `ACCESS_NETWORK_STATE` (full build) | Look for a new version, on Wi-Fi | |
+| `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (full build) | Install it | You update by hand |
 
-The Home screen shows a persistent warning banner whenever any of the permissions above that WakeIQ
-depends on for exact scheduling, notification, or full-screen delivery is missing or has been
-revoked, and the Permissions screen (`Settings > Permissions`) lists each one individually with
-what it means for your alarms. These checks are re-evaluated every time the app returns to the
-foreground, so a permission revoked after setup (e.g. via system Settings) is caught, not just
-missed permissions at first launch.
+The first four can be taken away. When one that an alarm needs is missing, the list says so and has a button for it, and Settings lists them all. The app looks again every time it comes to the front.
 
 ---
 
@@ -105,11 +108,8 @@ missed permissions at first launch.
 Requires JDK 17, Android SDK (compile SDK 35, target SDK 35, min SDK 24 /
 Android 7.0), and Python 3 with pip (used by the `pre-commit` git hooks below).
 
-Background execution behaviour changes across that range: exact-alarm scheduling
-requires the `SCHEDULE_EXACT_ALARM` permission gate on API 31+ (a user-revocable
-`USE_EXACT_ALARM` grant on API 33+), and full-screen intent delivery requires
-`USE_FULL_SCREEN_INTENT` on API 34+. See [ARCHITECTURE.md](ARCHITECTURE.md) for
-details.
+How alarms work, and what each Android version needs, is in
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 One-step setup after cloning, wires the git hooks described below and needs no
 other manual steps:
@@ -151,23 +151,41 @@ unchecked before merge. Start it on the branch with
 changed since it last passed. On a branch, CI additionally fails if changed
 lines fall under 80% coverage on the `logic` Kover variant (`diff-cover`). A
 separate weekly run checks the locked versions for known vulnerabilities
-(OSV-Scanner). Dependency versions are locked (`app/gradle.lockfile`); regenerate after any add/bump
-with `./gradlew :app:dependencies --write-locks`.
+(OSV-Scanner).
+
+### Dependencies
+
+Versions are locked in `app/gradle.lockfile`, and `gradle/verification-metadata.xml` holds the
+SHA-256 of every file Gradle downloads, so a swapped one stops the build. After adding or raising a
+dependency:
+
+```bash
+./gradlew :app:dependencies --write-locks
+./gradlew --write-verification-metadata sha256 ktlintCheck detekt lintFullDebug testFullDebugUnitTest \
+  koverXmlReportLogic assembleFullDebugAndroidTest assembleFullRelease assembleFossRelease
+```
+
+### Making a release
+
+1. Raise `versionName` and `versionCode` in `app/build.gradle.kts`, add
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and merge.
+2. Run the Release workflow on `main` with the version, such as `0.2.0`. It checks everything again,
+   signs both APKs, creates the tag and publishes. Phones with the full build get it within a day.
+   Tick "test" to publish it as a prerelease, which phones leave alone.
 
 ### Verifying a release
 
-Every tagged release publishes signed APKs to
-[GitHub Releases](https://github.com/rajeshsub/WakeIQ/releases) alongside a
-`.sha256` checksum file for each APK, generated in CI at build time. To verify
-a downloaded APK:
+Each release has a `.sha256` file for each APK:
 
 ```bash
 sha256sum -c app-full-release.apk.sha256
 ```
 
-Release tags from this point forward are signed (`git tag -s`); verify with
-`git tag -v <tag>`. Tags `v0.1.0`-`v0.1.2` predate this practice and are
-unsigned.
+From 0.2.0 on, GitHub also keeps a signed record of which commit and workflow built it:
+
+```bash
+gh attestation verify app-full-release.apk --repo rajeshsub/WakeIQ
+```
 
 ---
 

@@ -2,410 +2,264 @@ package com.wakeiq.presentation.edit
 
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
-import com.wakeiq.data.alarm.AlarmScheduler
 import com.wakeiq.data.audio.AudioPlayer
-import com.wakeiq.data.preferences.AppPreferences
+import com.wakeiq.data.audio.SoundLibrary
+import com.wakeiq.domain.alarm.ComingRing
 import com.wakeiq.domain.model.Alarm
 import com.wakeiq.domain.model.BundledSound
-import com.wakeiq.domain.model.MotionSensitivity
 import com.wakeiq.domain.model.SoundConfig
 import com.wakeiq.domain.model.SoundType
-import com.wakeiq.domain.repository.AlarmRepository
-import com.wakeiq.domain.usecase.DeleteAlarmUseCase
-import com.wakeiq.domain.usecase.SaveAlarmUseCase
+import com.wakeiq.presentation.ScreenTest
+import com.wakeiq.presentation.now
 import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class EditAlarmViewModelTest {
-
-    private val testDispatcher = StandardTestDispatcher()
-    private val repository = mockk<AlarmRepository>(relaxed = true)
-    private val saveAlarm = mockk<SaveAlarmUseCase>()
-    private val deleteAlarm = mockk<DeleteAlarmUseCase>(relaxed = true)
-    private val scheduler = mockk<AlarmScheduler>(relaxed = true)
-    private val audioPlayer = mockk<AudioPlayer>(relaxed = true) {
-        every { canReadCustomUri(any()) } returns true
+class EditAlarmViewModelTest : ScreenTest() {
+    private val handle = SavedStateHandle()
+    private val player = mockk<AudioPlayer>(relaxed = true)
+    private val sounds = mockk<SoundLibrary> {
+        coEvery { isAvailable(any()) } returns true
+        coEvery { nameOf(RAGA) } returns "raga.mp3"
+        coEvery { add(any()) } returns RAGA
     }
-    private val prefs = mockk<AppPreferences>(relaxed = true) {
-        every { use24HourClock } returns flowOf(false)
-        every { defaultMotionSensitivity } returns flowOf(MotionSensitivity.MEDIUM)
-        every { defaultSnoozeMinutes } returns flowOf(9)
-        every { defaultSmartWindowMinutes } returns flowOf(20)
-        every { defaultRampDurationMinutes } returns flowOf(15)
-    }
+    private val editor by lazy { editor() }
+    private val open get() = editor.uiState.now
 
-    @BeforeEach
-    fun setup() = Dispatchers.setMain(testDispatcher)
+    private fun editor() = EditAlarmViewModel(handle, phone.store, phone.book, sounds, player, prefs, phone.time).kept()
 
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
+    private suspend fun work() = phone.book.save(
+        Alarm(hour = 6, minute = 0, daysOfWeek = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY), label = "Work"),
+    )
 
-    private fun newViewModel(id: Long? = null): EditAlarmViewModel {
-        val handle = if (id == null) SavedStateHandle() else SavedStateHandle(mapOf("id" to id))
-        return EditAlarmViewModel(handle, repository, saveAlarm, deleteAlarm, scheduler, prefs, audioPlayer)
+    @Test
+    fun `a new alarm starts with its time, which is nothing to lose yet`() = showing({ editor.uiState }) {
+        editor.openNew()
+        assertEquals(EditStep.TIME, open.editing.step)
+
+        editor.setTime(6, 30)
+        assertEquals(EditStep.FORM, open.editing.step)
+        assertFalse(open.editing.isChanged)
+
+        editor.leave()
+        assertNull(editor.uiState.value)
+        assertTrue(phone.store.getAll().isEmpty())
     }
 
     @Test
-    fun `a new alarm finishes loading in Once mode with prefs applied`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `leaving asks when something would be lost`() = showing({ editor.uiState }) {
+        editor.open(work().id)
+        editor.setTime(6, 30)
 
-        val state = viewModel.uiState.value
-        assertFalse(state.isLoading)
-        assertTrue(state.isNew)
-        assertFalse(state.isRepeatMode, "a new alarm must default to Once mode")
-        assertTrue(state.daysOfWeek.isEmpty())
-        assertEquals(9, state.snoozeMinutes)
+        editor.leave()
+        assertEquals(EditStep.LEAVE, open.editing.step)
+
+        editor.show(EditStep.FORM)
+        editor.setTime(6, 0)
+        editor.leave()
+        assertNull(editor.uiState.value, "back at the saved time there is nothing to lose")
     }
 
     @Test
-    fun `switching from Once to Repeat mode pre-selects today`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `it tells when it will ring as the time and the days change`() = showing({ editor.uiState }) {
+        editor.openNew()
+        editor.setTime(6, 30)
+        assertEquals("2026-06-02T06:30", open.coming?.at?.toLocalDateTime().toString())
 
-        viewModel.setRepeatMode(true)
+        editor.toggleDay(DayOfWeek.FRIDAY)
+        assertEquals("2026-06-05T06:30", open.coming?.at?.toLocalDateTime().toString())
 
-        val state = viewModel.uiState.value
-        assertTrue(state.isRepeatMode)
-        assertEquals(setOf(LocalDate.now().dayOfWeek), state.daysOfWeek)
+        editor.toggleDay(DayOfWeek.FRIDAY)
+        editor.setTime(22, 45)
+        assertTrue(open.isNap)
+        assertTrue(open.coming is ComingRing.AtOnce)
     }
 
     @Test
-    fun `switching from Repeat to Once clears days`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `every day turns all days on, and off again`() = showing({ editor.uiState }) {
+        editor.open(work().id)
 
-        viewModel.setRepeatMode(true)
-        viewModel.setRepeatMode(false)
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isRepeatMode)
-        assertTrue(state.daysOfWeek.isEmpty())
+        editor.toggleEveryDay()
+        assertEquals(DayOfWeek.entries.toSet(), open.draft.days)
+        editor.toggleEveryDay()
+        assertEquals(emptySet<DayOfWeek>(), open.draft.days)
     }
 
     @Test
-    fun `saving in Once mode persists an empty daysOfWeek`() = runTest {
-        val saved = slot<Alarm>()
-        coEvery { saveAlarm(capture(saved)) } returns 200L
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `saving stores the alarm, sets it and closes`() = showing({ editor.uiState }) {
+        var saved: Alarm? = null
+        editor.openNew()
+        editor.setTime(6, 30)
+        editor.setName(" Run ")
+        editor.setColor(2)
+        editor.setSmartWake(false)
+        editor.save { saved = it }
 
-        viewModel.save()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertTrue(saved.captured.daysOfWeek.isEmpty())
+        assertNull(editor.uiState.value)
+        assertEquals("Run", saved?.label)
+        assertEquals(phone.store.getAll().single(), saved)
+        phone.until("06:30")
+        assertEquals("06:30", phone.ringsFor)
     }
 
     @Test
-    fun `editing an existing recurring alarm surfaces as Repeat mode`() = runTest {
-        val stored = Alarm(id = 12L, hour = 6, minute = 0, daysOfWeek = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY))
-        coEvery { repository.getById(12L) } returns stored
-        val viewModel = newViewModel(id = 12L)
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `two quick presses on save make one alarm`() = showing({ editor.uiState }) {
+        editor.openNew()
+        editor.setTime(6, 30)
+        val storing = launch { phone.session.change { delay(100) } }
+        editor.save {}
+        editor.save {}
+        storing.join()
+        advanceTimeBy(100)
 
-        val state = viewModel.uiState.value
-        assertTrue(state.isRepeatMode)
-        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY), state.daysOfWeek)
+        assertEquals(1, phone.store.getAll().size)
     }
 
     @Test
-    fun `editing an existing one-off alarm surfaces as Once mode`() = runTest {
-        val stored = Alarm(id = 13L, hour = 6, minute = 0, daysOfWeek = emptySet())
-        coEvery { repository.getById(13L) } returns stored
-        val viewModel = newViewModel(id = 13L)
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `another alarm pressed on a tablet waits until the changes are dropped`() = showing({ editor.uiState }) {
+        val first = work()
+        val second = phone.book.save(Alarm(hour = 9, minute = 0))
+        editor.open(first.id)
+        editor.setName("Run")
 
-        val state = viewModel.uiState.value
-        assertFalse(state.isRepeatMode)
-        assertTrue(state.daysOfWeek.isEmpty())
+        editor.open(second.id)
+        assertEquals(EditStep.LEAVE, open.editing.step)
+        assertEquals(first.id, open.draft.id)
+        editor.show(EditStep.FORM)
+        assertEquals("Run", open.draft.name, "staying keeps the changes")
+
+        editor.open(second.id)
+        editor.close()
+        assertEquals(second.id, open.draft.id)
+        editor.close()
+        assertNull(editor.uiState.value)
     }
 
     @Test
-    fun `nap rule still forces smart wake off while in Once mode`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.isRepeatMode, "new alarms start in Once mode")
+    fun `the open alarm pressed again keeps its changes`() = showing({ editor.uiState }) {
+        val alarm = work()
+        editor.open(alarm.id)
+        editor.setName("Run")
+        editor.open(alarm.id, EditStep.SOUND)
 
-        val soon = ZonedDateTime.now().plusMinutes(30)
-        viewModel.setTime(soon.hour, soon.minute)
-        assumeTrue(viewModel.uiState.value.isNapDuration, "skip near midnight when 30 min ahead is not a nap")
-
-        assertFalse(viewModel.uiState.value.useSmartWake, "a nap cannot use smart wake, even in Once mode")
-        viewModel.setUseSmartWake(true)
-        assertFalse(viewModel.uiState.value.useSmartWake, "a nap cannot enable smart wake, even in Once mode")
+        assertEquals("Run", open.draft.name)
+        assertEquals(EditStep.SOUND, open.editing.step)
     }
 
     @Test
-    fun `toggleDay adds then removes a day`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `an alarm set last night is no nap when looked at in the morning`() = showing({ editor.uiState }) {
+        val alarm = phone.book.save(Alarm(hour = 7, minute = 0))
+        phone.until("06:20")
+        advanceTimeBy(61_000)
+        editor.open(alarm.id)
+        assertFalse(open.isNap)
 
-        val today = LocalDate.now().dayOfWeek
-        val day = DayOfWeek.entries.first { it != today }
-        viewModel.toggleDay(day)
-        assertTrue(day in viewModel.uiState.value.daysOfWeek)
-        viewModel.toggleDay(day)
-        assertFalse(day in viewModel.uiState.value.daysOfWeek)
+        editor.setTime(7, 10)
+        assertTrue(open.isNap)
     }
 
     @Test
-    fun `toggleAllDays selects all seven then clears`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `a file still being copied does not land in another alarm`() = showing({ editor.uiState }) {
+        val copying = CompletableDeferred<String?>()
+        coEvery { sounds.add(any()) } coAnswers { copying.await() }
+        val second = phone.book.save(Alarm(hour = 9, minute = 0))
+        editor.open(work().id, EditStep.SOUND)
+        editor.addOwn(mockk<Uri>())
+        editor.show(EditStep.FORM)
+        assertFalse(open.sounds.isAdding)
+        editor.open(second.id)
 
-        viewModel.toggleAllDays()
-        assertEquals(7, viewModel.uiState.value.daysOfWeek.size)
-        viewModel.toggleAllDays()
-        assertTrue(viewModel.uiState.value.daysOfWeek.isEmpty())
+        copying.complete(RAGA)
+
+        assertNull(open.draft.ownSound)
     }
 
     @Test
-    fun `setSound updates the config and starts a preview`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `an unfinished alarm is still open after Android closed the app`() = showing({ editor.uiState }) {
+        editor.openNew()
+        editor.setTime(6, 30)
+        editor.setName("Run")
 
-        viewModel.setSound(BundledSound.PIANO)
+        val again = editor()
+        keepLooking(again.uiState)
 
-        val config = viewModel.uiState.value.soundConfig
-        assertEquals(SoundType.BUNDLED, config.type)
-        assertEquals(BundledSound.PIANO, config.bundledSound)
-        verify { audioPlayer.playPreview(any()) }
+        assertEquals("Run", again.uiState.now.draft.name)
     }
 
     @Test
-    fun `saving applies the global motion sensitivity, ignoring the stored per-alarm value`() = runTest {
-        every { prefs.defaultMotionSensitivity } returns flowOf(MotionSensitivity.LOW)
-        val stored = Alarm(id = 9L, hour = 8, minute = 15, motionSensitivity = MotionSensitivity.HIGH)
-        coEvery { repository.getById(9L) } returns stored
-        val saved = slot<Alarm>()
-        coEvery { saveAlarm(capture(saved)) } returns 9L
-        val viewModel = newViewModel(id = 9L)
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `an alarm that is gone does not open`() = showing({ editor.uiState }) {
+        editor.open(99)
 
-        viewModel.save()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(MotionSensitivity.LOW, saved.captured.motionSensitivity)
+        assertNull(editor.uiState.value)
     }
 
     @Test
-    fun `saving a non-nap alarm keeps smart wake and the configured ramp, then schedules`() = runTest {
-        val saved = slot<Alarm>()
-        coEvery { saveAlarm(capture(saved)) } returns 100L
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `picking a sound plays a sample that ends by itself`() = showing({ editor.uiState }) {
+        editor.open(work().id, EditStep.SOUND)
+        editor.pick(BundledSound.PIANO)
 
-        val future = ZonedDateTime.now().plusHours(4)
-        viewModel.setTime(future.hour, future.minute)
-        assertFalse(viewModel.uiState.value.isNapDuration, "four hours ahead must not be a nap")
+        assertEquals(BundledSound.PIANO, open.sounds.sample)
+        verify { player.playPreview(match { it.bundledSound == BundledSound.PIANO && it.type == SoundType.BUNDLED }) }
 
-        viewModel.save()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertTrue(saved.captured.useSmartWake)
-        assertEquals(15, saved.captured.rampDurationMinutes)
-        assertEquals(20, saved.captured.smartWindowMinutes)
-        coVerify(exactly = 1) { scheduler.schedule(any()) }
-        assertTrue(viewModel.uiState.value.savedOrDeleted)
+        advanceTimeBy(6_001)
+        assertNull(open.sounds.sample)
     }
 
     @Test
-    fun `saving a nap alarm forces smart wake off and no ramp`() = runTest {
-        val saved = slot<Alarm>()
-        coEvery { saveAlarm(capture(saved)) } returns 101L
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `an own sound is copied, named and played`() = showing({ editor.uiState }) {
+        val copying = CompletableDeferred<String?>()
+        coEvery { sounds.add(any()) } coAnswers { copying.await() }
+        editor.open(work().id, EditStep.SOUND)
+        editor.addOwn(mockk<Uri>())
+        assertTrue(open.sounds.isAdding)
 
-        val soon = ZonedDateTime.now().plusMinutes(30)
-        viewModel.setTime(soon.hour, soon.minute)
-        assumeTrue(viewModel.uiState.value.isNapDuration, "skip near midnight when 30 min ahead is not a nap")
+        copying.complete(RAGA)
 
-        viewModel.save()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertFalse(saved.captured.useSmartWake)
-        assertEquals(0, saved.captured.rampDurationMinutes)
-        assertEquals(0, saved.captured.smartWindowMinutes)
+        assertEquals(RAGA, open.draft.ownSound)
+        assertEquals("raga.mp3", open.editing.ownSoundName)
+        assertTrue(open.sounds.isOwnSample)
     }
 
     @Test
-    fun `setUseSmartWake is ignored while the alarm is a nap`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
+    fun `a file without sound changes nothing and is said`() = showing({ editor.uiState }) {
+        coEvery { sounds.add(any()) } returns null
+        editor.open(work().id, EditStep.SOUND)
+        editor.addOwn(mockk<Uri>())
 
-        val soon = ZonedDateTime.now().plusMinutes(30)
-        viewModel.setTime(soon.hour, soon.minute)
-        assumeTrue(viewModel.uiState.value.isNapDuration, "skip near midnight when 30 min ahead is not a nap")
-
-        viewModel.setUseSmartWake(true)
-        assertFalse(viewModel.uiState.value.useSmartWake, "a nap cannot enable smart wake")
+        assertTrue(open.sounds.couldNotAdd)
+        assertFalse(open.editing.isChanged)
+        editor.show(EditStep.FORM)
+        assertFalse(open.sounds.couldNotAdd)
     }
 
     @Test
-    fun `editing an existing alarm loads its values into state`() = runTest {
-        val stored = Alarm(
-            id = 7L,
-            hour = 8,
-            minute = 15,
-            label = "Standup",
-            snoozeMinutes = 11,
-            colorIndex = 4,
+    fun `an own sound that is gone is said until another is picked`() = showing({ editor.uiState }) {
+        coEvery { sounds.isAvailable(any()) } returns false
+        val alarm = phone.book.save(
+            Alarm(hour = 6, minute = 0, soundConfig = SoundConfig(SoundType.CUSTOM, customUri = RAGA)),
         )
-        coEvery { repository.getById(7L) } returns stored
-        val viewModel = newViewModel(id = 7L)
-        testDispatcher.scheduler.advanceUntilIdle()
+        editor.open(alarm.id)
+        assertTrue(open.editing.isOwnSoundGone)
+        assertEquals("raga.mp3", open.editing.ownSoundName)
 
-        val state = viewModel.uiState.value
-        assertFalse(state.isNew)
-        assertEquals(8, state.hour)
-        assertEquals(15, state.minute)
-        assertEquals("Standup", state.label)
-        assertEquals(11, state.snoozeMinutes)
-        assertEquals(4, state.colorIndex)
+        editor.pick(BundledSound.STREAM)
+        assertFalse(open.editing.isOwnSoundGone)
+        assertNull(open.draft.ownSound)
     }
 
-    @Test
-    fun `setUseSmartWake toggles the choice for a non-nap alarm`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        val future = ZonedDateTime.now().plusHours(4)
-        viewModel.setTime(future.hour, future.minute)
-        assertFalse(viewModel.uiState.value.isNapDuration, "four hours ahead must not be a nap")
-
-        viewModel.setUseSmartWake(false)
-        assertFalse(viewModel.uiState.value.useSmartWake)
-        viewModel.setUseSmartWake(true)
-        assertTrue(viewModel.uiState.value.useSmartWake)
-    }
-
-    @Test
-    fun `setCustomSound flags the sound unavailable when the URI cannot be read`() = runTest {
-        val uri = mockk<Uri>()
-        every { audioPlayer.canReadCustomUri(uri) } returns false
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.setCustomSound(uri)
-
-        val state = viewModel.uiState.value
-        assertEquals(SoundType.CUSTOM, state.soundConfig.type)
-        assertTrue(state.customSoundUnavailable, "an unreadable custom URI must be flagged in-app")
-    }
-
-    @Test
-    fun `setCustomSound clears the unavailable flag when the URI is readable`() = runTest {
-        val badUri = mockk<Uri>()
-        val goodUri = mockk<Uri>()
-        every { audioPlayer.canReadCustomUri(badUri) } returns false
-        every { audioPlayer.canReadCustomUri(goodUri) } returns true
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.setCustomSound(badUri)
-        assertTrue(viewModel.uiState.value.customSoundUnavailable)
-
-        viewModel.setCustomSound(goodUri)
-
-        assertFalse(viewModel.uiState.value.customSoundUnavailable)
-    }
-
-    @Test
-    fun `setSound clears the custom-sound-unavailable flag`() = runTest {
-        val badUri = mockk<Uri>()
-        every { audioPlayer.canReadCustomUri(badUri) } returns false
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-        viewModel.setCustomSound(badUri)
-        assertTrue(viewModel.uiState.value.customSoundUnavailable)
-
-        viewModel.setSound(BundledSound.PIANO)
-
-        assertFalse(viewModel.uiState.value.customSoundUnavailable)
-    }
-
-    @Test
-    fun `loading an existing alarm re-checks a stored custom URI and flags it if now unreadable`() = runTest {
-        val uri = mockk<Uri>()
-        every { audioPlayer.canReadCustomUri(uri) } returns false
-        val stored = Alarm(
-            id = 20L,
-            hour = 6,
-            minute = 30,
-            soundConfig = SoundConfig(type = SoundType.CUSTOM, customUri = uri),
-        )
-        coEvery { repository.getById(20L) } returns stored
-        val viewModel = newViewModel(id = 20L)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertTrue(
-            viewModel.uiState.value.customSoundUnavailable,
-            "a previously-picked custom sound must be re-checked on load, not just when re-picked",
-        )
-    }
-
-    @Test
-    fun `loading an existing alarm with a still-readable custom URI does not flag it`() = runTest {
-        val uri = mockk<Uri>()
-        every { audioPlayer.canReadCustomUri(uri) } returns true
-        val stored = Alarm(
-            id = 21L,
-            hour = 6,
-            minute = 30,
-            soundConfig = SoundConfig(type = SoundType.CUSTOM, customUri = uri),
-        )
-        coEvery { repository.getById(21L) } returns stored
-        val viewModel = newViewModel(id = 21L)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.customSoundUnavailable)
-    }
-
-    @Test
-    fun `deleting a brand-new alarm does nothing`() = runTest {
-        val viewModel = newViewModel()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.delete()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(exactly = 0) { scheduler.cancel(any()) }
-        coVerify(exactly = 0) { deleteAlarm(any()) }
-    }
-
-    @Test
-    fun `delete cancels the schedule and removes the stored alarm`() = runTest {
-        val alarm = Alarm(id = 3L, hour = 7, minute = 0, label = "Work")
-        coEvery { repository.getById(3L) } returns alarm
-        val viewModel = newViewModel(id = 3L)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.delete()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(exactly = 1) { scheduler.cancel(3L) }
-        coVerify(exactly = 1) { deleteAlarm(alarm) }
-        assertTrue(viewModel.uiState.value.savedOrDeleted)
+    private companion object {
+        const val RAGA = "file:///sounds/1/raga.mp3"
     }
 }

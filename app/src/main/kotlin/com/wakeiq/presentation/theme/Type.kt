@@ -5,33 +5,43 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+private const val TABULAR = "tnum"
+
+/** The time on the ringing screen, to be read from the pillow. */
+val RingingClock = TextStyle(
+    fontWeight = FontWeight.Light,
+    fontSize = 88.sp,
+    lineHeight = 90.sp,
+    letterSpacing = (-2).sp,
+    fontFeatureSettings = TABULAR,
+)
+
 val AlarmTypography = Typography(
-    displayLarge = TextStyle(
-        fontWeight = FontWeight.Light,
-        fontSize = 57.sp,
+    // The time in Android's time picker, which has no room for more.
+    displayLarge = TextStyle(fontSize = 52.sp, lineHeight = 60.sp, fontFeatureSettings = TABULAR),
+    // The time of the alarm being edited.
+    displayMedium = TextStyle(
+        fontSize = 58.sp,
         lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = TABULAR,
     ),
-    headlineLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
+    // The time of an alarm in the list.
+    displaySmall = TextStyle(
+        fontSize = 46.sp,
+        lineHeight = 51.sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = TABULAR,
     ),
-    titleLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    labelLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 27.sp, lineHeight = 33.sp),
+    headlineSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp),
+    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp),
+    bodyLarge = TextStyle(fontSize = 18.sp, lineHeight = 25.sp),
+    bodyMedium = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
+    bodySmall = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    labelLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 18.sp),
+    labelSmall = TextStyle(fontSize = 14.sp, lineHeight = 18.sp),
 )

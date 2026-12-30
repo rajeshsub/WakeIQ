@@ -1,61 +1,57 @@
 package com.wakeiq.presentation.alarm
 
-import androidx.lifecycle.SavedStateHandle
-import com.wakeiq.data.preferences.AppPreferences
 import com.wakeiq.domain.model.Alarm
-import com.wakeiq.domain.repository.AlarmRepository
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
+import com.wakeiq.presentation.ScreenTest
+import com.wakeiq.presentation.now
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class AlarmViewModelTest {
+class AlarmViewModelTest : ScreenTest() {
+    private val screen by lazy { AlarmViewModel(phone.ringer, phone.time).kept() }
 
-    private val testDispatcher = StandardTestDispatcher()
-    private val repository = mockk<AlarmRepository>(relaxed = true)
-    private val prefs = mockk<AppPreferences>(relaxed = true) {
-        every { use24HourClock } returns flowOf(true)
-    }
-
-    @BeforeEach
-    fun setup() = Dispatchers.setMain(testDispatcher)
-
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
-
-    @Test
-    fun `loads label and snooze from the stored alarm`() = runTest {
-        coEvery { repository.getById(5L) } returns
-            Alarm(id = 5L, hour = 7, minute = 0, label = "Work", snoozeMinutes = 12)
-        val viewModel = AlarmViewModel(SavedStateHandle(mapOf("extra_alarm_id" to 5L)), repository, prefs)
-
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals("Work", state.label)
-        assertEquals(12, state.snoozeMinutes)
-        assertEquals(true, state.is24Hour)
+    private suspend fun ringAtSix() {
+        phone.book.save(Alarm(hour = 6, minute = 0, daysOfWeek = DayOfWeek.entries.toSet()))
+        phone.until("06:00")
     }
 
     @Test
-    fun `without an alarm id it keeps defaults and does not query the repository`() = runTest {
-        val viewModel = AlarmViewModel(SavedStateHandle(), repository, prefs)
+    fun `snooze, then stop the snooze`() = showing({ screen.state }) {
+        ringAtSix()
+        screen.snooze()
+        val snoozed = screen.state.now as RingScreenState.Snoozed
+        assertEquals("06:09", snoozed.until.toLocalTime().toString())
 
-        testDispatcher.scheduler.advanceUntilIdle()
+        screen.stopSnooze(snoozed.alarmId)
 
-        assertEquals("", viewModel.uiState.value.label)
-        coVerify(exactly = 0) { repository.getById(any()) }
+        assertTrue(screen.state.value is RingScreenState.Stopped)
+        assertNull(phone.store.getById(snoozed.alarmId)?.snoozedUntil)
+    }
+
+    @Test
+    fun `stop, think again, and it rings once more`() = showing({ screen.state }) {
+        ringAtSix()
+        screen.stop()
+        assertEquals(
+            "2026-06-03T06:00",
+            (screen.state.now as RingScreenState.Stopped).next?.toLocalDateTime().toString(),
+        )
+
+        screen.ringAgainLater()
+
+        assertTrue(screen.state.value is RingScreenState.Snoozed)
+        phone.until("06:09")
+        assertEquals("06:09", phone.ringsFor)
+    }
+
+    @Test
+    fun `closing leaves nothing to show`() = showing({ screen.state }) {
+        ringAtSix()
+        screen.stop()
+        screen.close()
+
+        assertNull(screen.state.value)
     }
 }
